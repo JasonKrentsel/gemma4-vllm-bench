@@ -57,3 +57,12 @@ QUICK matrix (c=1,2,4 x 7.5k,64k) -> analyze -> reflect/research -> push.
 | 2026-08-06 | E12b stack + 32 segments (0.82) | 99.8 (8k c1) / 80.6 (64k c1) | - | - | committed (not adopted) | boots at 0.82 but 64k c2 -17% (20.7 vs 25.1), 8k -3..-8%; only c4 +18%. Doubling segments oversubscribes SMs at c2. Keep 16 |
 | 2026-08-06 | E13 stack + fuse_allreduce_rms | 100.1 (8k c1) / 76.6 (64k c1) | - | - | committed (not adopted) | 64k c2 -38% (15.5 vs 25.1): comm-pass fusion downgrades decode cuda graphs (docs warned); only c4 +23%. Stack unchanged |
 | 2026-08-06 | E14 stack + block-size 64 | 101.3 (8k c1) / 73.8 (64k c1) | - | - | committed (not adopted) | 64k c2 -40% (15.1 vs 25.1), only c4 +22% — same pattern as s32/far: knobs that cut per-step overhead help c4 but the c2 cell punishes any decode-step slowdown. Stack unchanged |
+| 2026-08-06 | E15 stack + NHD KV layout | 100.1 (8k c1) / 73.4 (64k c1) | - | - | committed (not adopted) | 64k c2 -39% (15.4), c4 +20% — 4th consecutive knob with the same signature. Stack is a local optimum; queue exhausted |
+
+## Queue status: EXHAUSTED (2026-08-06)
+
+Every queued item benched or documented (3/4/11 skipped with justification in
+the table above; 5/6/9/10 benched and rejected). Four consecutive knobs
+(E12-E15) failed to beat the stack at the primary cell — remaining ideas have
+no plausible >2% expected gain without new research directions (drafter-side
+tuning is not exposed in vLLM; a custom sm_120 decode kernel is weeks of work).
