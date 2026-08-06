@@ -8,3 +8,4 @@ Every benchmark attempt, committed or reverted. Decision rule in README.md.
 | 2026-08-06 | fp8-tp2-mtp | 99.1 | 744.4 | 2.55 | committed | short workload; +68% c=1 decode, +41% agg @ c=16; data since removed |
 | 2026-08-06 | fp8-tp2 | 54.0 | 173.9 | - | committed (long baseline) | long matrix; c=1 decode 54.0 (8k) / 46.3 (32k) / 42.6 (64k); decode collapses at 64k×c8 (2.8 tok/s/req) |
 | 2026-08-06 | fp8-tp2-mtp | 99.0 | 188.4 | 2.55 | committed | +83% 8k c=1, +8% 8k c16 agg; but regresses ≥32k w/ concurrency (−35% at 64k c4) — use only for short/medium context |
+| 2026-08-06 | fp8-tp1 | 36.8 | 130.8 | - | REVERTED | loses everywhere vs tp2: −32% 8k c1 decode, −25% 8k c16 agg, −26..−50% long ctx; TP=2 halves per-GPU compute and wins despite PCIe. Results discarded |
