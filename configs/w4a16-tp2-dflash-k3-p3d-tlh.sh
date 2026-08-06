@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# w4a16-tp2-dflash-k3-p3d-tlh — W4A16 champion-equivalent, TP2.
-# Same DFlash k=8 spec-decode setup as w4a16-tp1-dflash-k8-p3d-tlh but sharded
-# TP2 with --disable-custom-all-reduce and NCCL Ring/Simple (PCIe, no NVLink),
-# matching the FP8 champion's TP2 recipe. Util 0.85 for patch headroom.
-# Drafter attention backend pinned to TRITON_ATTN via the speculative-config
-# "attention_backend" field (vllm/config/speculative.py:119) — autoselect
-# picks FLASH_ATTN for non-causal draft attention on sm_120 and device-asserts
-# (#50707).
+# w4a16-tp2-dflash-k3-p3d-tlh — W4A16 DFlash with k=3, TP2.
+# k=8's acceptance vs the W4A16 target collapses after position 2
+# (per-position 0.47/0.16/0.03, then ~0 — the z-lab drafter was bf16-trained),
+# so k=3 keeps ~97% of accepted tokens while cutting verify width ~60%.
+# Otherwise identical to w4a16-tp2-dflash-k8-p3d-tlh: NCCL Ring/Simple (PCIe,
+# no NVLink), util 0.85, drafter backend pinned to TRITON_ATTN (#50707).
 # NEVER set VLLM_MARLIN_INPUT_DTYPE=fp8 (#49546).
 #
 # Standalone:  ./configs/w4a16-tp2-dflash-k3-p3d-tlh.sh [extra vllm serve flags...]
