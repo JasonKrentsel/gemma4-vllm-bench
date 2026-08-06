@@ -42,3 +42,6 @@ QUICK matrix (c=1,2,4 x 7.5k,64k) -> analyze -> reflect/research -> push.
 9. --compilation-config pass_config fuse_allreduce_rms=true (fewer PCIe syncs)
 10. MTP num_speculative_tokens=1 retest at 64k (cheapest draft)
 11. PR#47520 (VLLM_TRITON_ATTN_LONGCTX_3D_MULT) — only if c>8 matters again
+| 2026-08-06 | fp8-tp2-dflash-zlab-k8 + PR#45450 (0.90) | 102.0 (8k) | - | 2.18 | partial — OOM at 8k c4 | patch applied: +32% vs unpatched k8 at 8k c1; 328MiB alloc OOM inside compiled graph when concurrency rose; util 0.94 OOMs at startup |
+| 2026-08-06 | E4 k8-p3d expandable_segments (0.90) | - | - | - | failed (worse) | OOM during bench warmup — expandable_segments conflicts with CUDA-graph pools; reverted |
+| 2026-08-06 | E5 k8-p3d util 0.85 | - | - | - | RUNNING | ~5 GiB headroom for the patched runtime allocs |
