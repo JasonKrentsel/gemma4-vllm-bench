@@ -68,4 +68,28 @@ logged in `EXPERIMENTS.md`.
 | 16 | 8k | 32 | 8339.6 | 59.0 | 87.5 | 16.9 | 959 | 173.9 | 5434 |
 | sharegpt | 16 | 128 | 87.2 | 21.1 | 24.3 | 47.4 | 2806 | 601.0 | 639 |
 
+### fp8-tp2-mtp (committed — best for ≤8k context)
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs baseline decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 8k | 4 | 1120.9 | 10.1 | 10.5 | 99.0 | 7137 | 69.0 | 2155 | +83% |
+| 1 | 32k | 4 | 5965.0 | 17.7 | 19.0 | 56.5 | 5365 | 24.3 | 3035 | +22% |
+| 1 | 64k | 4 | 16644.0 | 28.2 | 30.5 | 35.5 | 3845 | 10.7 | 2682 | −17% |
+| 2 | 8k | 4 | 1140.4 | 14.5 | 14.9 | 69.2 | 7015 | 103.9 | 3248 | +45% |
+| 2 | 32k | 4 | 6031.7 | 29.5 | 66.0 | 33.9 | 5305 | 30.5 | 3815 | +12% |
+| 2 | 64k | 4 | 25228.9 | 61.2 | 91.8 | 16.3 | 2537 | 12.5 | 3127 | −12% |
+| 4 | 8k | 8 | 2179.0 | 18.8 | 22.7 | 53.1 | 3671 | 144.1 | 4503 | +23% |
+| 4 | 32k | 8 | 7816.7 | 66.0 | 159.3 | 15.2 | 4094 | 35.0 | 4373 | −15% |
+| 4 | 64k | 8 | 25275.5 | 190.0 | 224.3 | 5.3 | 2532 | 13.7 | 3427 | −35% |
+| 8 | 8k | 16 | 3231.1 | 31.5 | 47.8 | 31.7 | 2476 | 158.1 | 4939 | +6% |
+| 8 | 32k | 16 | 13861.3 | 139.2 | 188.2 | 7.2 | 2309 | 38.4 | 4800 | −10% |
+| 8 | 64k | 16 | 38938.3 | 373.5 | 592.4 | 2.7 | 1644 | 14.5 | 3634 | −4% |
+| 16 | 8k | 32 | 3792.7 | 53.9 | 125.4 | 18.5 | 2109 | 188.4 | 5887 | +9% |
+| sharegpt | 16 | 128 | 107.2 | 10.8 | 31.9 | 92.5 | 2282 | 1050.1 | 1116 | +95% |
+
+Mean acceptance length 2.55 (k=2, max 3.0). MTP is a large win at ≤8k context
+and on real text, but **regresses at ≥32k context with concurrency** — the
+drafter pays full KV attention per drafted token, so speculation overhead
+exceeds savings once context dominates step cost.
+
 (further configs pending — tables + charts added as sweeps complete)
