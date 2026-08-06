@@ -82,3 +82,11 @@ sm_120 (Machete is Hopper-only).
 | 2026-08-06 | w4a16-tp1-dflash-k8-p3d-tlh | - | - | - | cancelled | killed mid-run per user decision to go TP2-only; no usable results |
 | 2026-08-06 | w4a16-tp2-dflash-k8-p3d-tlh | 101.1 (8k) / 70.1 (64k) | 128.0 | 1.6–1.9 | committed | acceptance collapses vs W4A16 target (drafter trained on bf16): per-pos 0.47/0.16/0.03 then ~0 for pos 4–8 — k=8 wastes most verify width; still beats no-spec in 5/6 cells (8k c4 wash, −3%) |
 | 2026-08-06 | w4a16-tp2-dflash-k3-p3d-tlh | 101.6 (8k) / 71.6 (64k) | 137.8 | 1.6–1.67 | committed (best W4A16) | k=3 ≥ k=8 in 5/6 cells (8k c4 +20%, 64k c4 +20%, only 64k c2 regresses 14.1 vs 19.0); dead draft width removed → k=3 is the W4A16 spec-decode choice |
+
+## NVFP4 follow-up study (`RedHatAI/gemma-4-31B-it-NVFP4`, W4A4 all-linear)
+
+| config | verdict |
+|---|---|
+| nvfp4-tp2 (CUTLASS W4A4) | works natively on sm_120 pip build (supports_fp4(120)=True); loses c1 decode to Marlin (−25%), wins prefill (−38% TTFT) and 64k c≥2 |
+| nvfp4-tp2-marlin | Marlin wins decode cells, CUTLASS wins prefill/high-c; Marlin-NVFP4 ≈ W4A16 decode parity — 4-bit weights buy memory, not decode bandwidth |
+| nvfp4-tp2-dflash-k3-p3d-tlh | **NEW OVERALL CHAMPION** — beats FP8 champion in every cell (8k c1 131.8, 64k c2 30.7); DFlash acceptance recovers vs NVFP4 target (1.95–2.26 vs 1.6–1.9 on W4A16) |
