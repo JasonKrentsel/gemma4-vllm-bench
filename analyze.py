@@ -30,12 +30,14 @@ def metric(d, *names):
     return None
 
 
-def acceptance(config):
-    path = os.path.join(RESULTS, f"{config}_acceptance.log")
-    if not os.path.exists(path):
-        return None
-    vals = re.findall(r"Mean acceptance length:\s*([\d.]+)", open(path, errors="ignore").read())
-    return float(vals[-1]) if vals else None
+def acceptance(config, workload):
+    for path in (os.path.join(RESULTS, f"{config}_{workload}_acceptance.log"),
+                 os.path.join(RESULTS, f"{config}_acceptance.log")):
+        if os.path.exists(path):
+            vals = re.findall(r"Mean acceptance length:\s*([\d.]+)", open(path, errors="ignore").read())
+            if vals:
+                return float(vals[-1])
+    return None
 
 
 def parse_name(fname):
@@ -45,6 +47,9 @@ def parse_name(fname):
     head, _, conc = fname.rpartition("_c")
     if not head or not conc.isdigit():
         return None
+    config, sep, size = head.rpartition("_story")
+    if sep:
+        return config, f"story{size}", conc
     config, sep, size = head.rpartition("_s")
     if sep and size.endswith("k"):
         return config, f"s{size}", conc
@@ -88,7 +93,7 @@ def rows():
             "per_req_decode_tps": (1000 / tpot_ms) if tpot_ms else None,
             "agg_output_tps": out_tps,
             "agg_prefill_tps": agg_prefill,
-            "accept_len": acceptance(config),
+            "accept_len": acceptance(config, workload),
         }
 
 
@@ -102,7 +107,7 @@ def main():
         print("no results found")
         return
     # sort: config, then concurrency (numeric, sharegpt last), then input size
-    size_order = {"s8k": 0, "s32k": 1, "s64k": 2, "short": 3, "sharegpt": 4}
+    size_order = {"s8k": 0, "s32k": 1, "s64k": 2, "story8k": 0, "story64k": 2, "short": 3, "sharegpt": 4}
     rs.sort(key=lambda r: (r["config"],
                            int(r["run"]) if str(r["run"]).isdigit() else 999,
                            size_order.get(r["workload"], 9)))

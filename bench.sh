@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
-# Usage: ./bench.sh <config-name>
+# Usage: ./bench.sh <config-name> [story|random]   (default: story)
 # Sources configs/<name>.sh (env + VLLM_SERVE_CMD), launches the server with
-# bench-only flags appended, then runs the long-prompt sweep matrix:
+# bench-only flags appended, then runs the sweep matrix:
 #
 #   input  8000 tokens: concurrency 1 2 4 8 16
 #   input 64000 tokens: concurrency 1 2 4 8   (64k x 16 does not fit KV)
 #
-# (32k was dropped from the matrix after the first three configs to save time;
-#  their 32k tables remain on the README.)
-#
-# num_prompts = min(max(2 x concurrency, 4), 8), output 256 tokens, --ignore-eos.
+# story  = custom JSONL (data/story_{8k,64k}k.jsonl, real prose + task suffix,
+#          ~7.5k/~63.7k tokens), num_prompts = min(max(2 x c, 4), 8), 256 out.
+# random = random-token dataset at exact 8k/64k, same matrix, plus a ShareGPT
+#          run at the end. (32k was dropped from the matrix after the first
+#          three configs to save time; their 32k tables remain on the README.)
 # Finishes with one ShareGPT run (real-text spec-decode acceptance check),
 # scrapes /metrics, and shuts the server down.
 set -uo pipefail
 
-CONFIG=${1:?usage: bench.sh <config-name>}
+CONFIG=${1:?usage: bench.sh <config-name> [story|random]}
+WORKLOAD=${2:-story}
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
@@ -88,7 +90,7 @@ run_bench warmup --dataset-name random --random-input-len 1024 --random-output-l
   --num-prompts 8 --max-concurrency 4
 rm -f "results/${CONFIG}_warmup.json"
 
-# long-prompt sweep matrix
+# sweep matrix
 for SIZE in 8000 64000; do
   case $SIZE in
     8000)  CONCS="1 2 4 8 16" ;;
@@ -97,20 +99,28 @@ for SIZE in 8000 64000; do
   for C in $CONCS; do
     NP=$(( C * 2 > 4 ? C * 2 : 4 ))
     NP=$(( NP > 8 ? 8 : NP ))
-    run_bench "s$((SIZE / 1000))k_c${C}" --dataset-name random \
-      --random-input-len "$SIZE" --random-output-len 256 \
-      --num-prompts "$NP" --max-concurrency "$C"
+    if [ "$WORKLOAD" = story ]; then
+      run_bench "story$((SIZE / 1000))k_c${C}" --dataset-name custom \
+        --dataset-path "data/story_$((SIZE / 1000))k.jsonl" --custom-output-len 256 \
+        --num-prompts "$NP" --max-concurrency "$C"
+    else
+      run_bench "s$((SIZE / 1000))k_c${C}" --dataset-name random \
+        --random-input-len "$SIZE" --random-output-len 256 \
+        --num-prompts "$NP" --max-concurrency "$C"
+    fi
   done
 done
 
-# sharegpt: realistic text, speed + spec-decode acceptance only (not a quality test)
-run_bench sharegpt --dataset-name sharegpt \
-  --dataset-path data/ShareGPT_V3_unfiltered_cleaned_split.json \
-  --num-prompts 128 --max-concurrency 16
+# sharegpt (random workload only): speed + spec-decode acceptance sanity check
+if [ "$WORKLOAD" != story ]; then
+  run_bench sharegpt --dataset-name sharegpt \
+    --dataset-path data/ShareGPT_V3_unfiltered_cleaned_split.json \
+    --num-prompts 128 --max-concurrency 16
+fi
 
-# spec-decode metrics scrape
-curl -s "http://127.0.0.1:${PORT}/metrics" > "results/${CONFIG}_metrics.prom" || true
-grep -aE "Mean acceptance length|SpecDecoding" "$SERVER_LOG" | tail -20 > "results/${CONFIG}_acceptance.log" || true
+# spec-decode metrics scrape (workload-suffixed so runs don't clobber each other)
+curl -s "http://127.0.0.1:${PORT}/metrics" > "results/${CONFIG}_${WORKLOAD}_metrics.prom" || true
+grep -aE "Mean acceptance length|SpecDecoding" "$SERVER_LOG" | tail -20 > "results/${CONFIG}_${WORKLOAD}_acceptance.log" || true
 
 kill_server
 echo "=== $(date -Is) done: $CONFIG ===" | tee -a "$BENCH_LOG"
