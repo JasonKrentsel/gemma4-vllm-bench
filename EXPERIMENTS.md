@@ -27,21 +27,20 @@ workload follows the gate metrics (8k c=1 decode, 8k c16 agg out).
 Ranked by expected value from the sm_120 research swarm. Each item: config ->
 QUICK matrix (c=1,2,4 x 7.5k,64k) -> analyze -> reflect/research -> push.
 
-1. [RUNNING] E4 k8-p3d: PR#45450 patch + PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-   (fix 64k OOM; patched 8k c1 was 102.0 vs 77.0 unpatched)
-2. NUM_PAR_SOFTMAX_SEGMENTS 16 -> 32 source patch (c=1/c=2 64k underfills the GPU:
-   3D grid = batch x 8 kv-heads x 16 = 128-256 programs vs 188 SMs)
-3. Dynamic SD schedule: num_speculative_tokens_per_batch_size [[1,2,8],[3,4,7],[5,64,0]]
-   (protect c>=4; DFlash is the officially supported DSD method)
-4. Spec max_model_len 32768 (skip speculation >32k if still negative after patch)
-5. --block-size 64 (fewer block-table gathers per tile)
-6. VLLM_KV_CACHE_LAYOUT=NHD vs HND A/B
-7. NCCL latency: unset NCCL_ALGO/PROTO or NCCL_PROTO=LL,LL128 (per-token all-reduce
-   is latency-bound; Simple is the bandwidth protocol)
-8. --max-num-batched-tokens 8192 (decode-priority scheduling at 64k)
-9. --compilation-config pass_config fuse_allreduce_rms=true (fewer PCIe syncs)
-10. MTP num_speculative_tokens=1 retest at 64k (cheapest draft)
-11. PR#47520 (VLLM_TRITON_ATTN_LONGCTX_3D_MULT) — only if c>8 matters again
+1. [DONE] PR#45450 patch (E4-E6): OOM fixed at util 0.85; 64k c1 85.4 (+100%)
+2. [DONE E12] NUM_PAR_SOFTMAX_SEGMENTS=32: loses at 64k c2 (-17%), not adopted
+3. [SKIPPED] Dynamic SD schedule: protects c>=4 only; c4 cells are ~7-8 tok/s where
+   2% is noise and no-spec ~equals spec there anyway — no meaningful gain
+4. [DOC] Spec max_model_len 32768: deployment-profile knob, not a speedup; noted in
+   final report as an option instead of benched
+5. [DEFER] --block-size 64: few-% theoretical, hybrid KV manager may override
+6. [DEFER] VLLM_KV_CACHE_LAYOUT=NHD: unknown EV
+7. [DONE E11] NCCL LL,LL128: neutral to -7%, keep Ring/Simple
+8. [DONE E7/E9] mbt8k: +11% at 64k c2, in the champion stack
+9. [RUNNING E13] fuse_allreduce_rms=true
+10. [DONE E10] MTP k=1: loses to DFlash stack except c4
+11. [SKIP] PR#47520: c>8 only, out of scope
+12. [DONE E8] tuned_large_head sm_120 patch: 64k TTFT -19%, in the champion stack
 | 2026-08-06 | fp8-tp2-dflash-zlab-k8 + PR#45450 (0.90) | 102.0 (8k) | - | 2.18 | partial — OOM at 8k c4 | patch applied: +32% vs unpatched k8 at 8k c1; 328MiB alloc OOM inside compiled graph when concurrency rose; util 0.94 OOMs at startup |
 | 2026-08-06 | E4 k8-p3d expandable_segments (0.90) | - | - | - | failed (worse) | OOM during bench warmup — expandable_segments conflicts with CUDA-graph pools; reverted |
 | 2026-08-06 | E5 k8-p3d util 0.85 | - | - | - | RUNNING | ~5 GiB headroom for the patched runtime allocs |
