@@ -251,7 +251,9 @@ runtime allocs).
 
 Root-caused c≥2 at 64k as 64k prefill chunks stalling decode (16384-token
 chunks ≈ 4 s each on Triton), compounded by draft overhead at τ≈2.1. Two
-levers, each +11% at c=2, then stacked:
+levers, each +11% at c=2, then stacked. The no-spec bar shows mbt8k
+alone HURTS (16.2, −13%) — the stack's 25.1 is spec+patch+kernel+chunk
+working together, not any single lever:
 
 | config | 7.5k c1 | 7.5k c2 | 7.5k c4 | 64k c1 | 64k c2 | 64k c4 | 64k TTFT p50 |
 |---|---|---|---|---|---|---|---|
@@ -261,7 +263,7 @@ levers, each +11% at c=2, then stacked:
 | k8-p3d-mbt8k (E7, chunk 8192) | 102.2 | 70.9 | 44.3 | 83.7 | 15.1 | 7.3 | 18.0 s |
 | k8-p3d-tlh (E8b, tuned prefill kernel) | 100.1 | 73.8 | 51.8 | 74.7 | 15.1 | 8.3 | **12.9 s** |
 | k8-p3d-tlh-mbt8k (E9, stacked) | 103.3 | 76.5 | 52.6 | 78.3 | **25.1** | 6.9 | 19.8 s |
-| fp8-tp2-p3d-mbt8k (no-spec bar) | | | | | | | |
+| fp8-tp2-p3d-mbt8k (no-spec bar) | 54.3 | 48.5 | 37.9 | 42.7 | 16.2 | 5.9 | 21.7 s |
 
 tlh = `VLLM_TRITON_TUNED_LARGE_HEAD=1` (`patches/triton-tuned-large-head-env.diff`:
 the sm_100 tuned Triton launch config adapted to fit sm_120's 101 KB smem —
