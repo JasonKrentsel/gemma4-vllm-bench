@@ -225,6 +225,28 @@ The canonical z-lab launch (k=15 + draft `attention_backend`) was also tried:
 `flash_attn` is rejected on sm_120 (mm_prefix needs FA4) and `FLASHINFER`
 fails the same check, so the draft stays on TRITON_ATTN — see EXPERIMENTS.md.
 
+### fp8-tp2-dflash-zlab-k8-p3d — story (QUICK) — k8 + PR#45450 patch, util 0.85
+
+vLLM patched with `patches/pr45450-v0260.diff` (spec-verify steps admitted to
+the Triton 3D split-KV path + window-relative segmentation for SWA layers).
+Deltas vs the pre-patch story baseline; the last column is vs unpatched k8.
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs story baseline decode | vs k8 unpatched |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 1034.3 | 9.8 | 10.4 | 102.2 | 7249 | 72.0 | 2108 | +88% | +33% |
+| 1 | 64k | 4 | 15800.1 | 11.7 | 12.1 | 85.4 | 4031 | 13.6 | 3389 | +100% | +180% |
+| 2 | 7.5k | 4 | 1043.2 | 13.9 | 14.6 | 72.0 | 7187 | 106.6 | 3120 | +48% | n/a |
+| 2 | 64k | 4 | 15794.5 | 73.7 | 74.4 | 13.6 | 4032 | 14.7 | 3662 | −27% | n/a |
+| 4 | 7.5k | 8 | 1048.0 | 20.0 | 27.2 | 50.0 | 7154 | 145.2 | 4252 | +15% | +6% |
+| 4 | 64k | 8 | 24824.2 | 132.7 | 262.3 | 7.5 | 2563 | 15.3 | 3818 | +11% | +14% |
+
+Breakthrough at 64k c=1: **85.4 tok/s/req, 2× the no-spec baseline** — the
+verify step was the long-context bottleneck all along (forced off the split-KV
+path pre-patch). The anomaly is 64k c=2: 13.6, below the 18.6 no-spec
+baseline — the primary target is still unmet. Acceptance ~2.2 at 8k, lower
+at 64k. Patched builds need util ≤0.85 (0.90/0.94 OOM in compiled-graph
+runtime allocs).
+
 ### fp8-tp2-v1runner — story (QUICK matrix) — DEAD END
 
 `VLLM_USE_V2_MODEL_RUNNER=0`, testing the vllm#49878 hypothesis that 0.26's
@@ -240,7 +262,7 @@ sizing bug.
 | 4 | 7.5k | 8 | 2927.0 | 22.5 | 30.1 | 44.4 | 2561 | 117.5 | 3440 | +2% |
 | 4 | 64k | 8 | 31664.7 | 146.0 | 207.4 | 6.8 | 2011 | 14.8 | 3693 | +1% |
 
-## Results — SGLang engine (story workload, PARTIAL — queue running)
+## Results — SGLang engine (story workload, PARTIAL — queue stopped early)
 
 SGLang 0.5.16, same FP8 weights / TP=2 / Triton attention / 128k context,
 radix cache disabled to match vLLM's no-prefix-caching
