@@ -265,6 +265,11 @@ working together, not any single lever:
 | k8-p3d-tlh-mbt8k (E9, stacked) | 103.3 | 76.5 | 52.6 | 78.3 | **25.1** | 6.9 | 19.8 s |
 | fp8-tp2-p3d-mbt8k (no-spec bar) | 54.3 | 48.5 | 37.9 | 42.7 | 16.2 | 5.9 | 21.7 s |
 
+Also benched and rejected at 64k c=2 (all −17..−40% vs the stack, most +20%
+at c=4): MTP-k1 stack (14.6), NCCL LL,LL128 (24.7), 32 softmax segments
+(20.7), fuse_allreduce_rms (15.5), block-size 64 (15.1), NHD KV layout
+(15.4). See EXPERIMENTS.md for the full tables.
+
 tlh = `VLLM_TRITON_TUNED_LARGE_HEAD=1` (`patches/triton-tuned-large-head-env.diff`:
 the sm_100 tuned Triton launch config adapted to fit sm_120's 101 KB smem —
 BLOCK_M=32, warps=8, stages=1, TILE=32). mbt8k = `--max-num-batched-tokens 8192`.
