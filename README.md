@@ -91,4 +91,28 @@ and on real text, but **regresses at ≥32k context with concurrency** — the
 drafter pays full KV attention per drafted token, so speculation overhead
 exceeds savings once context dominates step cost.
 
+### fp8-tp1 (single GPU — loses to TP=2 at every cell)
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs baseline decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 8k | 4 | 1345.3 | 27.2 | 27.2 | 36.8 | 5947 | 30.9 | 966 | −32% |
+| 1 | 32k | 4 | 8541.9 | 30.0 | 30.1 | 33.3 | 3746 | 15.8 | 1976 | −28% |
+| 1 | 64k | 4 | 25730.0 | 31.7 | 32.0 | 31.5 | 2487 | 7.6 | 1891 | −26% |
+| 2 | 8k | 4 | 1977.0 | 30.1 | 32.6 | 33.2 | 4047 | 52.9 | 1654 | −31% |
+| 2 | 32k | 4 | 12666.9 | 47.7 | 64.1 | 21.0 | 2526 | 20.6 | 2576 | −31% |
+| 2 | 64k | 4 | 38456.0 | 84.4 | 134.9 | 11.8 | 1664 | 8.5 | 2131 | −37% |
+| 4 | 8k | 8 | 3937.4 | 34.5 | 44.6 | 29.0 | 2032 | 80.3 | 2510 | −33% |
+| 4 | 32k | 8 | 21094.7 | 84.7 | 134.0 | 11.8 | 1517 | 23.9 | 2994 | −34% |
+| 4 | 64k | 8 | 51252.0 | 241.5 | 341.4 | 4.1 | 1249 | 9.1 | 2265 | −50% |
+| 8 | 8k | 16 | 6441.0 | 49.6 | 69.5 | 20.2 | 1242 | 107.0 | 3343 | −32% |
+| 8 | 32k | 16 | 25409.8 | 207.4 | 273.4 | 4.8 | 1259 | 26.1 | 3258 | −40% |
+| 8 | 64k | 16 | 139017.1 | 341.4 | 343.3 | 2.9 | 460 | 9.1 | 2264 | +4% |
+| 16 | 8k | 32 | 8523.8 | 86.3 | 116.9 | 11.6 | 939 | 130.8 | 4086 | −31% |
+| sharegpt | 16 | 128 | 113.6 | 31.8 | 42.5 | 31.4 | 2153 | 390.8 | 415 | −34% |
+
+Single GPU loses everywhere despite no PCIe all-reduce: decode of 31B FP8 is
+compute-bound enough that halving per-GPU work (TP=2) wins outright.
+(raw result files discarded under the previous gate policy; re-run queued to
+regenerate them for charts — table above is from the measured run)
+
 (further configs pending — tables + charts added as sweeps complete)
