@@ -8,6 +8,8 @@
 #
 # Standalone:  ./configs/fp8-tp2-dflash-zlab-k8.sh [extra vllm serve flags...]
 # Benchmark:   QUICK=quick ./bench.sh fp8-tp2-dflash-zlab-k8
+# NOTE: gpu-mem-util 0.90->0.94 after PR#45450 patch OOMed at 0.90 (3D-verify
+# segment buffers); unpatched numbers were not KV-pool-sensitive at these cells.
 
 MODEL="RedHatAI/gemma-4-31B-it-FP8-block"
 
@@ -18,7 +20,7 @@ VLLM_SERVE_CMD=(
   vllm serve "$MODEL"
   --tensor-parallel-size 2
   --max-model-len 128000
-  --gpu-memory-utilization 0.90
+  --gpu-memory-utilization 0.94
   --max-num-seqs 64
   --max-num-batched-tokens 16384
   --attention-backend TRITON_ATTN
