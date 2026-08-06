@@ -23,9 +23,16 @@ cd "$ROOT"
 PORT=8000
 export PATH="$ROOT/.venv/bin:$PATH"  # workers subprocess out and need venv tools (ninja) on PATH
 export HF_HOME=/workspace/.cache/huggingface
-source "configs/${CONFIG}.sh"        # sets MODEL + VLLM_SERVE_CMD + config env
+source "configs/${CONFIG}.sh"        # sets MODEL + VLLM_SERVE_CMD + config env (+ ENGINE=sglang for SGLang configs)
 
-VLLM="$ROOT/.venv/bin/vllm"
+ENGINE="${ENGINE:-vllm}"
+if [ "$ENGINE" = sglang ]; then
+  BENCH_MODEL="$MODEL"               # sglang serves under the model path, no --served-model-name
+else
+  BENCH_MODEL=bench
+fi
+
+VLLM="$ROOT/.venv/bin/vllm"          # bench client always comes from the vllm venv (OpenAI-compatible)
 SERVER_LOG="logs/${CONFIG}.server.log"
 BENCH_LOG="logs/${CONFIG}.bench.log"
 mkdir -p logs results
@@ -39,12 +46,14 @@ wait_gpus_free() {
   done
   echo "WARNING: GPUs still occupied (${used} MiB), force-killing" | tee -a "$BENCH_LOG"
   pkill -9 -f "vllm" 2>/dev/null
+  pkill -9 -f "sglang" 2>/dev/null
   sleep 5
 }
 
 kill_server() {
   [ -n "${SERVER_PID:-}" ] && kill "$SERVER_PID" 2>/dev/null
   pkill -f "vllm serve" 2>/dev/null
+  pkill -f "sglang" 2>/dev/null
   wait_gpus_free
 }
 
@@ -52,7 +61,7 @@ run_bench() {  # run_bench <tag> <extra bench args...>
   local tag=$1; shift
   echo "=== bench $tag ===" | tee -a "$BENCH_LOG"
   "$VLLM" bench serve --backend openai --base-url "http://127.0.0.1:${PORT}" \
-    --model bench --tokenizer "$MODEL" \
+    --model "$BENCH_MODEL" --tokenizer "$MODEL" \
     --request-rate inf --ignore-eos --seed 0 \
     --percentile-metrics ttft,tpot,itl,e2el --metric-percentiles 50,90,99 \
     --save-result --save-detailed \
@@ -62,10 +71,14 @@ run_bench() {  # run_bench <tag> <extra bench args...>
 
 kill_server
 
-echo "=== $(date -Is) launching config=$CONFIG" | tee -a "$BENCH_LOG"
-echo "    ${VLLM_SERVE_CMD[*]} --served-model-name bench --port $PORT" | tee -a "$BENCH_LOG"
-
-"${VLLM_SERVE_CMD[@]}" --served-model-name bench --port "$PORT" > "$SERVER_LOG" 2>&1 &
+echo "=== $(date -Is) launching config=$CONFIG engine=$ENGINE" | tee -a "$BENCH_LOG"
+if [ "$ENGINE" = sglang ]; then
+  echo "    ${VLLM_SERVE_CMD[*]} --port $PORT" | tee -a "$BENCH_LOG"
+  "${VLLM_SERVE_CMD[@]}" --port "$PORT" > "$SERVER_LOG" 2>&1 &
+else
+  echo "    ${VLLM_SERVE_CMD[*]} --served-model-name bench --port $PORT" | tee -a "$BENCH_LOG"
+  "${VLLM_SERVE_CMD[@]}" --served-model-name bench --port "$PORT" > "$SERVER_LOG" 2>&1 &
+fi
 SERVER_PID=$!
 
 healthy=0
@@ -120,7 +133,7 @@ fi
 
 # spec-decode metrics scrape (workload-suffixed so runs don't clobber each other)
 curl -s "http://127.0.0.1:${PORT}/metrics" > "results/${CONFIG}_${WORKLOAD}_metrics.prom" || true
-grep -aE "Mean acceptance length|SpecDecoding" "$SERVER_LOG" | tail -20 > "results/${CONFIG}_${WORKLOAD}_acceptance.log" || true
+grep -aiE "Mean acceptance length|SpecDecoding|accept[ _]len" "$SERVER_LOG" | tail -20 > "results/${CONFIG}_${WORKLOAD}_acceptance.log" || true
 
 kill_server
 echo "=== $(date -Is) done: $CONFIG ===" | tee -a "$BENCH_LOG"
