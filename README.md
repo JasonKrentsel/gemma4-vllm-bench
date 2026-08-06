@@ -167,4 +167,24 @@ the story workload for real-text numbers.
 
 *n=8 caveat. Acceptance length ~1.8–3.7 (window-dependent, k=16).
 
+## Results — story workload (real prose + "continue the story" task)
+
+Custom dataset: repeated short story (~7.5k / ~63.7k tokens) + instruction to
+continue it (`gen_story_dataset.py`). This is the representative workload for
+spec-decode acceptance on natural text.
+
+### fp8-tp2 — story baseline
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 1030.4 | 18.4 | 18.5 | 54.2 | 7276 | 44.7 | 1308 |
+| 1 | 64k | 4 | 15696.2 | 23.5 | 23.5 | 42.6 | 4058 | 11.8 | 2937 |
+| 2 | 7.5k | 4 | 1508.6 | 20.6 | 22.6 | 48.5 | 4969 | 75.3 | 2206 |
+| 2 | 64k | 4 | 23567.7 | 53.8 | 83.8 | 18.6 | 2702 | 13.7 | 3412 |
+| 4 | 7.5k | 8 | 2936.9 | 23.0 | 30.7 | 43.4 | 2553 | 115.3 | 3377 |
+| 4 | 64k | 8 | 31608.4 | 146.2 | 207.7 | 6.8 | 2015 | 14.8 | 3691 |
+| 8 | 7.5k | 8 | 5223.9 | 31.7 | 47.4 | 31.5 | 1435 | 153.4 | 4493 |
+| 8 | 64k | 8 | 71197.0 | 242.0 | 452.9 | 4.1 | 895 | 15.4 | 3823 |
+| 16 | 7.5k | 8 | 5242.4 | 31.7 | 47.4 | 31.5 | 1430 | 153.2 | 4487 |
+
 (further configs pending — tables + charts added as sweeps complete)
