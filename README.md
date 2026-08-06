@@ -475,3 +475,46 @@ The honest case for W4A16 is memory, not speed: ~17 GB vs ~32 GB weights
 (KV cache is bf16 either way), leaving far more KV headroom per GPU at 128k
 context, at a decode cost of ~0–10% at 8k and ~10–45% at 64k depending on
 cell.
+
+## Results — NVFP4 follow-up study (`RedHatAI/gemma-4-31B-it-NVFP4`)
+
+Same hardware, harness, and story QUICK matrix as the W4A16 study. Target:
+`RedHatAI/gemma-4-31B-it-NVFP4` — compressed-tensors `nvfp4-pack-quantized`
+W4A4 (weights AND activations FP4 E2M1, group 16, dynamic-local activation
+scales), ALL LM linears quantized (incl. attention), ~23 GB, vision tower
+skipped via `--language-model-only`. vLLM 0.26.0 + all four patches; the pip
+build DOES include the sm_120 FP4 cubins (`cutlass_scaled_mm_supports_fp4(120)
+== True` — the vllm#41738 arch-string bug did not strip them), so the native
+`CutlassNvFp4LinearKernel` (W4A4 tensor-core GEMM) is live. Tables added
+incrementally as each config's sweep completes.
+
+### nvfp4-tp2 — NVFP4 baseline, CUTLASS W4A4 (story, QUICK)
+
+TP=2, no spec decode, util 0.90, `--linear-backend cutlass`.
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 784.2 | 18.1 | 18.1 | 55.3 | 9560 | 47.5 | 1390 |
+| 1 | 64k | 4 | 13848.9 | 22.9 | 23.6 | 43.7 | 4599 | 12.9 | 3219 |
+| 2 | 7.5k | 4 | 1177.3 | 19.9 | 21.3 | 50.3 | 6368 | 81.9 | 2398 |
+| 2 | 64k | 4 | 19163.5 | 55.2 | 75.4 | 18.1 | 3323 | 15.3 | 3819 |
+| 4 | 7.5k | 8 | 1586.8 | 24.8 | 28.0 | 40.4 | 4725 | 128.4 | 3761 |
+| 4 | 64k | 8 | 24487.1 | 143.5 | 184.4 | 7.0 | 2601 | 16.7 | 4152 |
+
+### nvfp4-tp2-marlin (`--linear-backend marlin` A/B — Marlin wins decode, CUTLASS wins prefill)
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs CUTLASS decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 1259.7 | 13.6 | 13.6 | 73.6 | 5951 | 54.1 | 1585 | +33% |
+| 1 | 64k | 4 | 17947.0 | 18.7 | 18.7 | 53.6 | 3549 | 11.3 | 2805 | +23% |
+| 2 | 7.5k | 4 | 1864.9 | 16.2 | 18.7 | 61.6 | 4020 | 85.1 | 2492 | +22% |
+| 2 | 64k | 4 | 24526.8 | 62.7 | 87.4 | 15.9 | 2597 | 12.6 | 3138 | −12% |
+| 4 | 7.5k | 8 | 3129.2 | 21.7 | 28.9 | 46.2 | 2396 | 118.3 | 3465 | +14% |
+| 4 | 64k | 8 | 31311.5 | 177.5 | 228.8 | 5.6 | 2034 | 13.3 | 3317 | −20% |
+
+The regime split predicted by net-snix/vllm-hybrid-nvfp4 holds exactly:
+Marlin (W4A16-style dequant of the FP4 weights) wins all low-concurrency
+decode cells, CUTLASS W4A4 wins prefill everywhere (TTFT −38% at 7.5k c1,
+−23% at 64k c1) and the high-concurrency 64k cells. Marlin-NVFP4 decode is
+at parity with W4A16-Marlin (73.6 vs 74.1 at 7.5k c1) — 4-bit weights buy
+memory on this hardware, not decode bandwidth.
