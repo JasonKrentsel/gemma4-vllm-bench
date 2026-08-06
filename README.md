@@ -221,6 +221,9 @@ Verdict vs k=16: strictly better at 7.5k (+42% vs +35% at c=1; 8k c=4 flips
 still ~2.2–2.3 mean and concentrated in positions 1–2 — so the 64k penalty
 is NOT draft-token count; something about drafting at long context itself
 (draft KV / drafter attention over 64k) is the cost. Best 8k config so far.
+The canonical z-lab launch (k=15 + draft `attention_backend`) was also tried:
+`flash_attn` is rejected on sm_120 (mm_prefix needs FA4) and `FLASHINFER`
+fails the same check, so the draft stays on TRITON_ATTN — see EXPERIMENTS.md.
 
 ### fp8-tp2-v1runner — story (QUICK matrix) — DEAD END
 
