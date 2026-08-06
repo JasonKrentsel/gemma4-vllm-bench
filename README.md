@@ -187,4 +187,22 @@ spec-decode acceptance on natural text.
 | 8 | 64k | 8 | 71197.0 | 242.0 | 452.9 | 4.1 | 895 | 15.4 | 3823 |
 | 16 | 7.5k | 8 | 5242.4 | 31.7 | 47.4 | 31.5 | 1430 | 153.2 | 4487 |
 
+### fp8-tp2-dflash-zlab — story
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs story baseline decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 1046.0 | 13.7 | 14.1 | 73.0 | 7168 | 56.3 | 1649 | +35% |
+| 1 | 64k | 4 | 15897.0 | 33.5 | 35.5 | 29.9 | 4006 | 10.5 | 2613 | −30% |
+| 2 | 7.5k | 4 | 1066.1 | 18.0 | 18.8 | 55.5 | 7032 | 86.2 | 2525 | +14% |
+| 2 | 64k | 4 | 16944.6 | 62.8 | 147.5 | 15.9 | 3759 | 12.8 | 3182 | −15% |
+| 4 | 7.5k | 8 | 1535.0 | 24.6 | 27.4 | 40.7 | 4884 | 127.7 | 3740 | −6% |
+| 4 | 64k | 8 | 38135.6 | 119.9 | 229.7 | 8.3 | 1670 | 14.2 | 3540 | +22% |
+| 8 | 7.5k | 8 | 5115.1 | 32.2 | 47.9 | 31.1 | 1466 | 149.3 | 4372 | −1% |
+| 8 | 64k | 8 | 71849.4 | 251.4 | 456.3 | 4.0 | 886 | 14.9 | 3695 | −2% |
+| 16 | 7.5k | 8 | 5098.7 | 33.8 | 48.8 | 29.6 | 1470 | 148.4 | 4346 | −6% |
+
+Story-workload acceptance: mean length ~2.1–2.4 (position-1 ~60–75%, near-zero
+past position 8 of 16). On real text DFlash only pays at short context and
+low concurrency; at 64k c=1 it costs 30%.
+
 (further configs pending — tables + charts added as sweeps complete)

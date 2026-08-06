@@ -15,3 +15,4 @@ workload follows the gate metrics (8k c=1 decode, 8k c16 agg out).
 | 2026-08-06 | fp8-tp2-dflash (RedHatAI) | 41.6 | - | 1.00 | committed (broken) | 0.0% acceptance all positions/windows — drafter pure overhead; run cut short, X cells on README |
 | 2026-08-06 | fp8-tp2-dflash-zlab | 218.0 | 190.5 | 1.82–3.65 | committed (new best c=1) | z-lab checkpoint works: +304% 8k c1, +134% 64k c1; but MTP still wins sharegpt real text (92.5 vs 66.1); mixed at 64k c>=2 |
 | 2026-08-06 | fp8-tp2 (story) | 54.2 | 153.2 | - | committed (story baseline) | story workload baseline; matches random baseline within ~1% at c=1 — decode is content-independent as expected |
+| 2026-08-06 | fp8-tp2-dflash-zlab (story) | 73.0 | 148.4 | 2.1–2.4 | committed | real text: +35% 7.5k c1, −30% 64k c1; random-token +304% was inflated by repetitive outputs. MTP story + ngram skipped per user |
