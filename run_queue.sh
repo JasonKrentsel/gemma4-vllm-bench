@@ -10,7 +10,7 @@ set -uo pipefail
 cd "$(dirname "$0")"
 
 push_results() {  # push_results <config> <status>
-  git add results logs configs bench.sh run_queue.sh 2>/dev/null
+  git add results configs bench.sh run_queue.sh 2>/dev/null
   git diff --cached --quiet && { echo "=== queue: nothing new to commit for $1"; return; }
   git commit -q -m "raw results: $1 ($2, story sweep, auto-commit from run_queue)"
   git push origin HEAD 2>&1 | tail -1
