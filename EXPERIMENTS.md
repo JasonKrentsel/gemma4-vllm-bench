@@ -11,3 +11,4 @@ workload follows the gate metrics (8k c=1 decode, 8k c16 agg out).
 | 2026-08-06 | fp8-tp2 | 54.0 | 173.9 | - | committed (long baseline) | long matrix; c=1 decode 54.0 (8k) / 46.3 (32k) / 42.6 (64k); decode collapses at 64k×c8 (2.8 tok/s/req) |
 | 2026-08-06 | fp8-tp2-mtp | 99.0 | 188.4 | 2.55 | committed | +83% 8k c=1, +8% 8k c16 agg; but regresses ≥32k w/ concurrency (−35% at 64k c4) — use only for short/medium context |
 | 2026-08-06 | fp8-tp1 | 36.8 | 130.8 | - | re-run pending | loses everywhere vs tp2: −32% 8k c1 decode, −25% 8k c16 agg, −26..−50% long ctx; TP=2 halves per-GPU compute and wins despite PCIe. Raw files discarded under old gate policy; re-run queued to regenerate |
+| 2026-08-06 | fp8-tp1-mtp | - | - | - | cancelled | user cancelled TP=1 line after fp8-tp1 loss; re-run of fp8-tp1 also dropped. TP=2 speculators only from here |

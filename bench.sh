@@ -4,8 +4,10 @@
 # bench-only flags appended, then runs the long-prompt sweep matrix:
 #
 #   input  8000 tokens: concurrency 1 2 4 8 16
-#   input 32000 tokens: concurrency 1 2 4 8
 #   input 64000 tokens: concurrency 1 2 4 8   (64k x 16 does not fit KV)
+#
+# (32k was dropped from the matrix after the first three configs to save time;
+#  their 32k tables remain on the README.)
 #
 # num_prompts = max(2 x concurrency, 4), output 256 tokens, --ignore-eos.
 # Finishes with one ShareGPT run (real-text spec-decode acceptance check),
@@ -87,7 +89,7 @@ run_bench warmup --dataset-name random --random-input-len 1024 --random-output-l
 rm -f "results/${CONFIG}_warmup.json"
 
 # long-prompt sweep matrix
-for SIZE in 8000 32000 64000; do
+for SIZE in 8000 64000; do
   case $SIZE in
     8000)  CONCS="1 2 4 8 16" ;;
     *)     CONCS="1 2 4 8" ;;

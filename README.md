@@ -29,6 +29,9 @@ PCIe Gen5, no NVLink), driver 580.159.04, CUDA 13.0.
 | 32k | ✓ | ✓ | ✓ | ✓ | — |
 | 64k | ✓ | ✓ | ✓ | ✓ | — |
 
+(32k was measured only for the first three configs — fp8-tp2, fp8-tp2-mtp,
+fp8-tp1 — and dropped afterwards to save time.)
+
 - Plus one ShareGPT run per config (128 prompts, c=16) for real-text
   spec-decode acceptance.
 - Metrics: per-request prefill tok/s = mean input len / median TTFT; per-request
