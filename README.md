@@ -37,15 +37,14 @@ PCIe Gen5, no NVLink), driver 580.159.04, CUDA 13.0.
   (regenerate with `.venv/bin/python chart.py`).
 
 
-## Decision rule (commit gate)
+## Commit policy
 
-Primary metric: single-request (c=1) decode tok/s. Secondary: aggregate output
-tok/s at c=16. A new config is committed only if it does not regress the primary
-metric by >2% AND improves at least one of the two by >2% vs the current best
-committed config. Otherwise the change is reverted. The gate is tracked per
-workload (short vs long are not compared against each other); when the
-workload definition changes, all configs are re-baselined. All attempts are
-logged in `EXPERIMENTS.md`.
+Every experiment is committed and pushed with its full results table on this
+README, whether or not it outperforms — no reverts. The **best** config per
+workload is marked in the tables; the gate metrics (primary: c=1 decode tok/s
+at 8k; secondary: aggregate output tok/s at 8k c=16) decide only which config
+carries the "best" label, not what gets committed. All attempts are logged in
+`EXPERIMENTS.md`.
 
 ## Results
 
