@@ -13,10 +13,12 @@
 #          three configs to save time; their 32k tables remain on the README.)
 # Finishes with one ShareGPT run (real-text spec-decode acceptance check),
 # scrapes /metrics, and shuts the server down.
+# QUICK=quick (env) shrinks the matrix to c=1,4 only for both input sizes.
 set -uo pipefail
 
 CONFIG=${1:?usage: bench.sh <config-name> [story|random]}
 WORKLOAD=${2:-story}
+QUICK=${QUICK:-}
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
@@ -109,6 +111,7 @@ for SIZE in 8000 64000; do
     8000)  CONCS="1 2 4 8 16" ;;
     *)     CONCS="1 2 4 8" ;;
   esac
+  [ "$QUICK" = quick ] && CONCS="1 4"
   for C in $CONCS; do
     NP=$(( C * 2 > 4 ? C * 2 : 4 ))
     NP=$(( NP > 8 ? 8 : NP ))
