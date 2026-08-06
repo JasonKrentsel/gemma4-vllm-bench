@@ -10,6 +10,7 @@ cd "$ROOT"
 source "configs/${CONFIG}.sh"
 
 PORT=8000
+export PATH="$ROOT/.venv/bin:$PATH"  # workers subprocess out and need venv tools (ninja) on PATH
 VLLM="$ROOT/.venv/bin/vllm"
 export HF_HOME=/workspace/.cache/huggingface
 SERVER_LOG="logs/${CONFIG}.server.log"
