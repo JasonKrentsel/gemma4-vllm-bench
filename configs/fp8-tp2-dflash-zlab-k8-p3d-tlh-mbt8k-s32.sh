@@ -25,7 +25,7 @@ VLLM_SERVE_CMD=(
   vllm serve "$MODEL"
   --tensor-parallel-size 2
   --max-model-len 128000
-  --gpu-memory-utilization 0.85
+  --gpu-memory-utilization 0.82
   --max-num-seqs 64
   --max-num-batched-tokens 8192
   --attention-backend TRITON_ATTN
