@@ -62,10 +62,8 @@ automated, on the very night the fog horn at Brexton reef was taken down.
 """
 
 TASK = (
-    "\n\nTask: Read the story above carefully. Then write a detailed summary "
-    "of the plot, list every named character and what you know about them, "
-    "and explain what you think is happening at Merrow Point, citing specific "
-    "details from the text."
+    "\n\nTask: Continue the story above. Pick up exactly where it leaves off "
+    "and write the next chapter, keeping the same tone, characters, and setting."
 )
 
 
