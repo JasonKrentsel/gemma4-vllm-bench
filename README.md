@@ -364,3 +364,114 @@ Deployment notes:
 
 Charts: `charts/` (decode/TPOT/TTFT/aggregate per input size, `story*` =
 real-prose workload). Raw data: `results/`, machine-readable `results/summary.csv`.
+
+## Results — W4A16 follow-up study (`google/gemma-4-31B-it-qat-w4a16-ct`)
+
+Same hardware and harness as the FP8 study (story workload, QUICK matrix:
+7.5k & 64k × c=1/2/4, 256 output tokens), but the target is
+`google/gemma-4-31B-it-qat-w4a16-ct` — compressed-tensors pack-quantized
+INT4 W4A16, group_size=32 symmetric, bf16 activations, ~17 GB weights
+(vs ~32 GB FP8). vLLM 0.26.0 + all four patches (`pr45450-v0260`,
+`triton-tuned-large-head-env`, `triton-par-softmax-segments-env`,
+`pr41944-keqv-v0260`) applied to the pip-installed site-packages. Kernel
+routing from the server log: **MarlinLinearKernel** for
+CompressedTensorsWNA16 — Machete is Hopper-only, so Marlin is the only W4A16
+path on sm_120. PR#41944 (k_eq_v: drop the redundant V projection on
+gemma-4 global layers) was applied for every run and validated (boots,
+correct output), but not A/B'd separately — it is structural, not a measured
+win here. GPU clock locking is permission-denied in Runpod containers, so
+runs are on natural boost clocks, same as the FP8 study. Setup notes for
+0.26.0: the `vllm[bench]` extra is required for the bench client,
+`huggingface_hub>=1.0` removed `huggingface-cli` (use `hf download`), and
+the google checkpoint is NOT HF-gated.
+
+### w4a16-tp2 — W4A16 baseline (story, QUICK)
+
+TP=2, no spec decode, util 0.90, Marlin, NCCL Ring/Simple +
+`--disable-custom-all-reduce`.
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 1272.6 | 13.5 | 13.5 | 74.1 | 5891 | 54.3 | 1591 |
+| 1 | 64k | 4 | 17896.9 | 18.3 | 18.6 | 54.8 | 3559 | 11.3 | 2819 |
+| 2 | 7.5k | 4 | 1877.1 | 15.9 | 18.3 | 63.0 | 3994 | 86.1 | 2520 |
+| 2 | 64k | 4 | 24462.4 | 62.2 | 86.9 | 16.1 | 2603 | 12.7 | 3153 |
+| 4 | 7.5k | 8 | 2588.4 | 23.4 | 28.7 | 42.8 | 2896 | 118.9 | 3483 |
+| 4 | 64k | 8 | 31253.1 | 177.1 | 228.3 | 5.6 | 2038 | 13.4 | 3325 |
+
+### w4a16-tp1 (single GPU — loses to TP=2 at every cell)
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs baseline decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 1885.8 | 18.1 | 18.1 | 55.3 | 3976 | 39.4 | 1153 | −25% |
+| 1 | 64k | 4 | 31009.8 | 23.3 | 23.3 | 42.9 | 2054 | 6.9 | 1724 | −22% |
+| 2 | 7.5k | 4 | 3384.2 | 19.9 | 21.4 | 50.2 | 2215 | 60.4 | 1769 | −20% |
+| 2 | 64k | 4 | 42640.0 | 102.8 | 141.4 | 9.7 | 1494 | 7.4 | 1852 | −40% |
+| 4 | 7.5k | 8 | 4955.1 | 30.3 | 37.8 | 33.0 | 1513 | 80.7 | 2362 | −23% |
+| 4 | 64k | 8 | 50056.6 | 320.8 | 389.3 | 3.1 | 1272 | 7.7 | 1926 | −45% |
+
+Same result as FP8: "W4A16 fits on one card so TP=1 might win by skipping
+the PCIe all-reduce" is dead — TP=2 is the W4A16 baseline.
+
+### w4a16-tp2-tritonw4a16 (`--linear-backend triton` A/B — 4–5.5× slower decode)
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs baseline decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 1423.8 | 74.2 | 74.2 | 13.5 | 5266 | 12.6 | 369 | −82% |
+| 1 | 64k | 4 | 19660.5 | 77.5 | 79.2 | 12.9 | 3239 | 6.5 | 1611 | −76% |
+| 2 | 7.5k | 4 | 2254.0 | 77.1 | 80.0 | 13.0 | 3326 | 23.3 | 681 | −79% |
+| 2 | 64k | 4 | 22873.2 | 140.0 | 152.3 | 7.1 | 2784 | 8.7 | 2163 | −56% |
+| 4 | 7.5k | 8 | 2971.1 | 85.2 | 91.2 | 11.7 | 2523 | 41.2 | 1206 | −73% |
+| 4 | 64k | 8 | 25558.0 | 277.1 | 302.7 | 3.6 | 2492 | 10.5 | 2600 | −36% |
+
+TritonW4A16 is catastrophically slower in decode with similar TTFT — the
+Marlin routing is correct; A/B closed.
+
+### w4a16-tp2-dflash-k8-p3d-tlh — story (QUICK) — DFlash k=8, util 0.85
+
+TP=2 + z-lab DFlash drafter, k=8 (speculative-config `attention_backend`
+pin per vllm#50707), `VLLM_TRITON_TUNED_LARGE_HEAD=1`.
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs baseline decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 1173.0 | 9.9 | 10.7 | 101.1 | 6392 | 69.1 | 2024 | +36% |
+| 1 | 64k | 4 | 14915.5 | 14.3 | 14.7 | 70.1 | 4270 | 13.8 | 3427 | +28% |
+| 2 | 7.5k | 4 | 1186.1 | 15.1 | 15.3 | 66.2 | 6321 | 99.9 | 2927 | +5% |
+| 2 | 64k | 4 | 20724.0 | 52.7 | 72.1 | 19.0 | 3073 | 14.9 | 3706 | +18% |
+| 4 | 7.5k | 8 | 1189.5 | 24.1 | 31.2 | 41.5 | 6303 | 128.0 | 3748 | −3% |
+| 4 | 64k | 8 | 24220.2 | 154.5 | 202.0 | 6.5 | 2630 | 15.7 | 3900 | +16% |
+
+Acceptance collapses against the W4A16 target (the z-lab drafter was trained
+on bf16): mean acceptance length ~1.6–1.9 (vs ~2.2–2.4 on FP8 story),
+per-position acceptance 0.47 / 0.16 / 0.03 then ~0 for positions 4–8 — k=8
+wastes most of its verify width. Despite that, k=8 still beats no-spec in
+5/6 cells (only 8k c=4 is a wash, −3%).
+
+### w4a16-tp2-dflash-k3-p3d-tlh — story (QUICK) — DFlash k=3, util 0.85 — best W4A16
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs baseline decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 1188.7 | 9.8 | 10.2 | 101.6 | 6307 | 69.5 | 2035 | +37% |
+| 1 | 64k | 4 | 14923.2 | 14.0 | 14.1 | 71.6 | 4268 | 13.9 | 3449 | +31% |
+| 2 | 7.5k | 4 | 1194.6 | 14.2 | 14.7 | 70.2 | 6276 | 104.9 | 3073 | +11% |
+| 2 | 64k | 4 | 15002.1 | 70.9 | 72.5 | 14.1 | 4245 | 15.3 | 3818 | −12% |
+| 4 | 7.5k | 8 | 2299.9 | 20.0 | 24.1 | 49.9 | 3260 | 137.8 | 4035 | +17% |
+| 4 | 64k | 8 | 29944.1 | 128.3 | 187.0 | 7.8 | 2127 | 16.3 | 4055 | +39% |
+
+k=3 ≥ k=8 in 5/6 cells (8k c4 +20%, 64k c4 +20%, 8k c2 +6%; only 64k c2
+regresses, 14.1 vs 19.0). With acceptance concentrated in positions 1–3,
+dropping the dead draft width removes verify overhead — **k=3 is the W4A16
+spec-decode choice**. Mean acceptance length ~1.6–1.67.
+
+### W4A16 vs the FP8 champion
+
+FP8 champion `fp8-tp2-dflash-zlab-k8-p3d-tlh-mbt8k` (story QUICK cells from
+the attack-series table above) vs `w4a16-tp2-dflash-k3-p3d-tlh`: 8k c1 103.3
+vs 101.6 (tie), 8k c2 76.5 vs 70.2, 8k c4 52.6 vs 49.9, 64k c1 78.3 vs
+71.6, 64k c2 **25.1 vs 14.1**, 64k c4 6.9 vs 7.8 (W4A16's only win). The FP8
+champion keeps the crown overall — mostly on the 64k c=2 cell, where its
+`--max-num-batched-tokens 8192` stack lever was never re-tuned on W4A16.
+The honest case for W4A16 is memory, not speed: ~17 GB vs ~32 GB weights
+(KV cache is bf16 either way), leaving far more KV headroom per GPU at 128k
+context, at a decode cost of ~0–10% at 8k and ~10–45% at 64k depending on
+cell.

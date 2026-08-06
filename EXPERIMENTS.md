@@ -66,3 +66,19 @@ the table above; 5/6/9/10 benched and rejected). Four consecutive knobs
 (E12-E15) failed to beat the stack at the primary cell — remaining ideas have
 no plausible >2% expected gain without new research directions (drafter-side
 tuning is not exposed in vLLM; a custom sm_120 decode kernel is weeks of work).
+
+## W4A16 follow-up study (2026-08-06, `google/gemma-4-31B-it-qat-w4a16-ct`)
+
+INT4 W4A16 (group_size=32 sym, bf16 act, ~17 GB weights), story QUICK matrix,
+same harness. All runs on 0.26.0 + all four patches (incl. pr41944-keqv,
+applied throughout, not A/B'd). Marlin is the only W4A16 kernel path on
+sm_120 (Machete is Hopper-only).
+
+| date | config | c=1 decode tok/s | c=4 agg out tok/s | accept len | verdict | notes |
+|---|---|---|---|---|---|---|
+| 2026-08-06 | w4a16-tp2 (story, QUICK) | 74.1 (8k) / 54.8 (64k) | 118.9 | - | committed (W4A16 baseline) | Marlin, util 0.90, Ring/Simple + disable-custom-all-reduce |
+| 2026-08-06 | w4a16-tp1 (story, QUICK) | 55.3 (8k) / 42.9 (64k) | 80.7 | - | committed (loses everywhere) | −20..−45% decode vs tp2 at every cell; TTFT 64k c1 31.0s vs 17.9s. "fits on one card so TP1 wins" hypothesis dead — TP2 is the W4A16 baseline |
+| 2026-08-06 | w4a16-tp2-tritonw4a16 | 13.5 (8k) / 12.9 (64k) | 41.2 | - | committed (rejected) | `--linear-backend triton` A/B: 4–5.5× slower decode than Marlin, similar TTFT; Marlin routing confirmed correct, A/B closed |
+| 2026-08-06 | w4a16-tp1-dflash-k8-p3d-tlh | - | - | - | cancelled | killed mid-run per user decision to go TP2-only; no usable results |
+| 2026-08-06 | w4a16-tp2-dflash-k8-p3d-tlh | 101.1 (8k) / 70.1 (64k) | 128.0 | 1.6–1.9 | committed | acceptance collapses vs W4A16 target (drafter trained on bf16): per-pos 0.47/0.16/0.03 then ~0 for pos 4–8 — k=8 wastes most verify width; still beats no-spec in 5/6 cells (8k c4 wash, −3%) |
+| 2026-08-06 | w4a16-tp2-dflash-k3-p3d-tlh | 101.6 (8k) / 71.6 (64k) | 137.8 | 1.6–1.67 | committed (best W4A16) | k=3 ≥ k=8 in 5/6 cells (8k c4 +20%, 64k c4 +20%, only 64k c2 regresses 14.1 vs 19.0); dead draft width removed → k=3 is the W4A16 spec-decode choice |
