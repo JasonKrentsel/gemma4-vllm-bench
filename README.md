@@ -205,4 +205,45 @@ Story-workload acceptance: mean length ~2.1–2.4 (position-1 ~60–75%, near-ze
 past position 8 of 16). On real text DFlash only pays at short context and
 low concurrency; at 64k c=1 it costs 30%.
 
+## Results — SGLang engine (story workload, PARTIAL — queue running)
+
+SGLang 0.5.16, same FP8 weights / TP=2 / Triton attention / 128k context,
+radix cache disabled to match vLLM's no-prefix-caching
+(`configs/sglang-*.sh`, `.venv-sglang`). vLLM story baseline for comparison:
+54.2 (7.5k) / 42.6 (64k) tok/s/req at c=1.
+
+### sglang-fp8-tp2 — engine baseline (committed)
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs vLLM baseline decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 1298.0 | 31.5 | 31.6 | 31.7 | 5776 | 27.4 | 803 | −42% |
+| 1 | 64k | 4 | 21954.2 | 41.5 | 41.8 | 24.1 | 2901 | 7.9 | 1959 | −43% |
+| 2 | 7.5k | 4 | 2017.2 | 25.4 | 27.6 | 39.4 | 3717 | 60.3 | 1766 | −19% |
+| 2 | 64k | 4 | 33342.4 | 75.2 | 116.5 | 13.3 | 1910 | 9.7 | 2422 | −28% |
+| 4 | 7.5k | 8 | 4151.9 | 25.1 | 34.2 | 39.8 | 1806 | 96.9 | 2838 | −8% |
+| 4 | 64k | 8 | 45643.2 | 288.7 | 639.5 | 3.5 | 1395 | 7.8 | 1937 | −49% |
+| 8 | 7.5k | 8 | 7343.8 | 34.8 | 55.7 | 28.7 | 1021 | 126.2 | 3695 | −9% |
+| 8 | 64k | 8 | 99642.7 | 693.5 | 976.3 | 1.4 | 639 | 7.3 | 1817 | −66% |
+| 16 | 7.5k | 8 | 7338.9 | 34.9 | 55.7 | 28.7 | 1022 | 126.2 | 3696 | −9% |
+
+### sglang-fp8-tp2-mtp (PARTIAL — 64k c4/c8 still running; deltas vs sglang baseline)
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs sglang baseline decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 1303.0 | 26.5 | 29.4 | 37.7 | 5754 | 31.2 | 913 | +19% |
+| 1 | 64k | 4 | 22256.4 | 98.1 | 103.5 | 10.2 | 2862 | 5.4 | 1339 | −58% |
+| 2 | 7.5k | 4 | 1930.1 | 27.9 | 31.5 | 35.8 | 3884 | 55.9 | 1638 | −9% |
+| 2 | 64k | 4 | 69245.9 | 98.6 | 105.4 | 10.1 | 920 | 5.4 | 1340 | −24% |
+| 4 | 7.5k | 8 | 2617.5 | 32.7 | 40.7 | 30.6 | 2864 | 89.2 | 2613 | −23% |
+| 4 | 64k | X | X | X | X | X | X | X | X | X |
+| 8 | 7.5k | 8 | 9586.4 | 29.5 | 49.2 | 33.9 | 782 | 116.5 | 3412 | +18% |
+| 8 | 64k | X | X | X | X | X | X | X | X | X |
+| 16 | 7.5k | 8 | 9589.0 | 30.3 | 48.7 | 33.0 | 782 | 114.6 | 3356 | +15% |
+
+MTP acceptance (server log): accept len ~2.4–2.5, accept rate ~0.3 — healthy,
+but the engine is the bottleneck: SGLang runs ~40% slower than vLLM at c=1
+on this hardware, and MTP only partly recovers it (37.7 vs vLLM MTP's 99.0
+random / 54.2 vLLM baseline story at 8k c1). At 64k, MTP actively hurts
+(−58% at c=1).
+
 (further configs pending — tables + charts added as sweeps complete)
