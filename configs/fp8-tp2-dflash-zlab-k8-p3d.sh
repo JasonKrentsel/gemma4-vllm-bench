@@ -2,7 +2,7 @@
 # fp8-tp2-dflash-zlab-k8-p3d — dflash-zlab-k8 on PR#45450-patched vLLM
 # (patches/pr45450-v0260.diff: spec-verify steps admitted to Triton 3D
 # split-KV + window-relative segmentation).
-# Same flags as fp8-tp2-dflash-zlab-k8 (util back to 0.90 after 0.94 OOMed
+# Same flags as fp8-tp2-dflash-zlab-k8 but util 0.85 for patch headroom (0.94 OOMed
 # at startup) plus PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True —
 # the patched build OOMed at 64k cells on 0.90 with 91 GiB allocated and
 # fragmentation warnings; expandable segments is the prescribed mitigation.
@@ -17,13 +17,13 @@ MODEL="RedHatAI/gemma-4-31B-it-FP8-block"
 
 export NCCL_ALGO=Ring NCCL_PROTO=Simple
 export HF_HOME="${HF_HOME:-$HOME/.cache/huggingface}"
-export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+# (expandable_segments made it worse — CUDA-graph pools conflict; dropped)
 
 VLLM_SERVE_CMD=(
   vllm serve "$MODEL"
   --tensor-parallel-size 2
   --max-model-len 128000
-  --gpu-memory-utilization 0.90
+  --gpu-memory-utilization 0.85
   --max-num-seqs 64
   --max-num-batched-tokens 16384
   --attention-backend TRITON_ATTN
