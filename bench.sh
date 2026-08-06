@@ -47,7 +47,6 @@ ARGS=(
   --kv-cache-dtype auto
   --no-enable-prefix-caching
   --served-model-name bench
-  --disable-log-requests
   --port "$PORT"
 )
 [ "$TP" -gt 1 ] && ARGS+=(--disable-custom-all-reduce)

@@ -8,7 +8,7 @@ PCIe Gen5, no NVLink), driver 580.159.04, CUDA 13.0.
 
 - Server: `vllm serve` with `--max-model-len 32768 --gpu-memory-utilization 0.90
   --max-num-seqs 64 --max-num-batched-tokens 16384 --attention-backend TRITON_ATTN
-  --kv-cache-dtype auto --no-enable-prefix-caching`; TP=2 configs add
+  --kv-cache-dtype auto --no-enable-prefix-caching (request logging is opt-in in 0.26, left off)`; TP=2 configs add
   `--disable-custom-all-reduce` with `NCCL_ALGO=Ring NCCL_PROTO=Simple`.
   Exact per-config flags in `configs/<name>.sh`.
 - Load: `vllm bench serve`, random dataset, 1024 input / 256 output tokens,
