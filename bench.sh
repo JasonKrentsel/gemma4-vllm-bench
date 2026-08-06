@@ -111,7 +111,7 @@ for SIZE in 8000 64000; do
     8000)  CONCS="1 2 4 8 16" ;;
     *)     CONCS="1 2 4 8" ;;
   esac
-  [ "$QUICK" = quick ] && CONCS="1 4"
+  [ "$QUICK" = quick ] && CONCS="1 2 4"
   for C in $CONCS; do
     NP=$(( C * 2 > 4 ? C * 2 : 4 ))
     NP=$(( NP > 8 ? 8 : NP ))
