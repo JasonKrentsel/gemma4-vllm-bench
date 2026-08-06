@@ -29,4 +29,13 @@ committed config. Otherwise the change is reverted. All attempts are logged in
 
 ## Results
 
-(pending — filled in as benchmarks complete)
+### fp8-tp2 (baseline, committed)
+
+| concurrency | n | TTFT p50 ms | TPOT p50 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s |
+|---|---|---|---|---|---|---|
+| 1 | 8 | 135.4 | 17.0 | 59.0 | 7563 | 57.4 |
+| 2 | 16 | 247.5 | 17.3 | 57.7 | 4138 | 109.5 |
+| 4 | 32 | 478.3 | 18.1 | 55.2 | 2141 | 200.9 |
+| 8 | 64 | 921.0 | 19.9 | 50.2 | 1112 | 341.4 |
+| 16 | 128 | 1806.2 | 23.3 | 42.8 | 567 | 527.5 |
+| sharegpt (c=16) | 128 | 87.8 | 21.3 | 47.1 | 2786 | 557.8 |
