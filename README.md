@@ -20,8 +20,9 @@ PCIe Gen5, no NVLink), driver 580.159.04, CUDA 13.0.
   - **short** (legacy): random 1024-token inputs, concurrency 1/2/4/8/16,
     `num_prompts = 8 × concurrency`.
   - **long**: random fixed-size inputs, matrix below, `num_prompts = max(2 ×
-    concurrency, 4)`. Cells marked — would exceed KV cache (global-attention
-    layers ≈ 320 KB/token) and are not measured.
+    concurrency, 4)` for the first three configs, capped at 8
+    (`min(max(2 × c, 4), 8)`) from fp8-tp2-dflash onward. Cells marked — would
+    exceed KV cache (global-attention layers ≈ 320 KB/token) and are not measured.
 
 | input tokens | c=1 | c=2 | c=4 | c=8 | c=16 |
 |---|---|---|---|---|---|

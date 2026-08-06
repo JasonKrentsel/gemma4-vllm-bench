@@ -9,7 +9,7 @@
 # (32k was dropped from the matrix after the first three configs to save time;
 #  their 32k tables remain on the README.)
 #
-# num_prompts = max(2 x concurrency, 4), output 256 tokens, --ignore-eos.
+# num_prompts = min(max(2 x concurrency, 4), 8), output 256 tokens, --ignore-eos.
 # Finishes with one ShareGPT run (real-text spec-decode acceptance check),
 # scrapes /metrics, and shuts the server down.
 set -uo pipefail
@@ -96,6 +96,7 @@ for SIZE in 8000 64000; do
   esac
   for C in $CONCS; do
     NP=$(( C * 2 > 4 ? C * 2 : 4 ))
+    NP=$(( NP > 8 ? 8 : NP ))
     run_bench "s$((SIZE / 1000))k_c${C}" --dataset-name random \
       --random-input-len "$SIZE" --random-output-len 256 \
       --num-prompts "$NP" --max-concurrency "$C"
