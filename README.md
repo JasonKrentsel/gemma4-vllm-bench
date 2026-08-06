@@ -145,4 +145,26 @@ n=8-at-c=16 vs baseline n=32 and is not apples-to-apples.
 | 16 | 8k | 8 | 6392.0 | 38.2 | 55.0 | 26.2 | 1252 | 115.9 | 3623 | +55% |
 | sharegpt | 16 | X | X | X | X | X | X | X | X | X |
 
+### fp8-tp2-dflash-zlab
+
+Drafter: `z-lab/gemma-4-31B-it-DFlash` (original DFlash authors' checkpoint,
+block_size 16). Unlike the RedHatAI repack, this one accepts. Random-token
+workload flatters block drafting (repetitive outputs); see sharegpt row and
+the story workload for real-text numbers.
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs baseline decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 8k | 4 | 1127.9 | 4.6 | 6.8 | 218.0 | 7093 | 108.7 | 3396 | +304% |
+| 1 | 64k | 4 | 16076.7 | 10.0 | 12.6 | 99.8 | 3981 | 13.7 | 3426 | +134% |
+| 2 | 8k | 4 | 1141.5 | 6.2 | 15.4 | 162.3 | 7008 | 141.2 | 4411 | +240% |
+| 2 | 64k | 4 | 17020.8 | 66.2 | 71.9 | 15.1 | 3760 | 14.0 | 3498 | −19% |
+| 4 | 8k | 8 | 1138.5 | 10.2 | 31.0 | 98.5 | 7027 | 178.8 | 5587 | +129% |
+| 4 | 64k | 8 | 33394.4 | 132.2 | 200.4 | 7.6 | 1917 | 15.3 | 3815 | −7% |
+| 8 | 8k | 8 | 6176.5 | 14.3 | 34.8 | 69.8 | 1295 | 192.5 | 6014 | +133% |
+| 8 | 64k | 8 | 72080.3 | 222.4 | 426.2 | 4.5 | 888 | 15.5 | 3884 | +61% |
+| 16 | 8k | 8 | 6159.2 | 15.0 | 32.2 | 66.5 | 1299 | 190.5 | 5954 | +293%* |
+| sharegpt | 16 | 128 | 196.3 | 15.1 | 62.7 | 66.1 | 1246 | 765.7 | 814 | +39% |
+
+*n=8 caveat. Acceptance length ~1.8–3.7 (window-dependent, k=16).
+
 (further configs pending — tables + charts added as sweeps complete)
