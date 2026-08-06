@@ -518,3 +518,27 @@ decode cells, CUTLASS W4A4 wins prefill everywhere (TTFT −38% at 7.5k c1,
 −23% at 64k c1) and the high-concurrency 64k cells. Marlin-NVFP4 decode is
 at parity with W4A16-Marlin (73.6 vs 74.1 at 7.5k c1) — 4-bit weights buy
 memory on this hardware, not decode bandwidth.
+
+### nvfp4-tp2-dflash-k3-p3d-tlh — story (QUICK) — DFlash k=3, util 0.85, CUTLASS — **new overall champion**
+
+TP=2 + z-lab DFlash drafter k=3 + pr45450 + tlh, on the CUTLASS W4A4 path.
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs FP8 champion |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 693.2 | 7.6 | 10.6 | 131.8 | 10814 | 94.8 | 2776 | +28% |
+| 1 | 64k | 4 | 10850.9 | 10.3 | 13.8 | 96.8 | 5869 | 18.9 | 4713 | +24% |
+| 2 | 7.5k | 4 | 720.2 | 10.3 | 13.4 | 97.4 | 10409 | 146.7 | 4298 | +27% |
+| 2 | 64k | 4 | 11699.5 | 32.6 | 94.7 | 30.7 | 5444 | 20.7 | 5146 | +22% |
+| 4 | 7.5k | 8 | 721.7 | 16.5 | 26.5 | 60.7 | 10388 | 184.8 | 5412 | +15% |
+| 4 | 64k | 8 | 12192.7 | 95.1 | 221.0 | 10.5 | 5224 | 21.8 | 5423 | +52% |
+
+Beats the FP8 champion `fp8-tp2-dflash-zlab-k8-p3d-tlh-mbt8k` in EVERY cell,
+including 64k c=2 (30.7 vs 25.1 — the cell that sank W4A16). Two stacked
+reasons: (1) W4A4 activations make both prefill (TTFT 10.9 s at 64k, best
+recorded) and the k+1-wide verify GEMMs faster; (2) DFlash acceptance
+RECOVERS against the NVFP4 target — mean acceptance length ~1.95–2.26 overall
+(early 7.5k cells read 2.7–3.2), per-position 0.71/0.19/0.05, vs the collapse
+to 1.6–1.9 (0.47/0.16/0.03) against the W4A16 QAT target. RedHatAI's
+dynamic-local FP4 activation scaling keeps hidden states much closer to the
+bf16 teacher the drafter was trained on. k=3 remains the right width
+(position 3 accepts only 5%).
