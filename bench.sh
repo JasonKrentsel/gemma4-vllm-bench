@@ -80,7 +80,7 @@ echo "=== server healthy after ~$((i * 5))s" | tee -a "$BENCH_LOG"
 # warmup
 echo "=== warmup ===" >> "$BENCH_LOG"
 "$VLLM" bench serve --backend openai --base-url "http://127.0.0.1:${PORT}" \
-  --model bench --dataset-name random --random-input-len 128 --random-output-len 32 \
+  --model bench --tokenizer "$MODEL" --dataset-name random --random-input-len 128 --random-output-len 32 \
   --num-prompts 16 --request-rate inf --max-concurrency 8 --ignore-eos --seed 0 \
   >> "$BENCH_LOG" 2>&1
 
@@ -88,7 +88,7 @@ echo "=== warmup ===" >> "$BENCH_LOG"
 for C in 1 2 4 8 16; do
   echo "=== sweep c=$C ===" | tee -a "$BENCH_LOG"
   "$VLLM" bench serve --backend openai --base-url "http://127.0.0.1:${PORT}" \
-    --model bench --dataset-name random \
+    --model bench --tokenizer "$MODEL" --dataset-name random \
     --random-input-len 1024 --random-output-len 256 \
     --num-prompts $((C * 8)) --request-rate inf --max-concurrency "$C" \
     --ignore-eos --seed 0 \
@@ -101,7 +101,7 @@ done
 # sharegpt run: realistic text, speed + spec-decode acceptance only (not a quality test)
 echo "=== sharegpt ===" | tee -a "$BENCH_LOG"
 "$VLLM" bench serve --backend openai --base-url "http://127.0.0.1:${PORT}" \
-  --model bench --dataset-name sharegpt \
+  --model bench --tokenizer "$MODEL" --dataset-name sharegpt \
   --dataset-path data/ShareGPT_V3_unfiltered_cleaned_split.json \
   --num-prompts 128 --request-rate inf --max-concurrency 16 \
   --ignore-eos --seed 0 \
