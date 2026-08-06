@@ -90,3 +90,4 @@ sm_120 (Machete is Hopper-only).
 | nvfp4-tp2 (CUTLASS W4A4) | works natively on sm_120 pip build (supports_fp4(120)=True); loses c1 decode to Marlin (−25%), wins prefill (−38% TTFT) and 64k c≥2 |
 | nvfp4-tp2-marlin | Marlin wins decode cells, CUTLASS wins prefill/high-c; Marlin-NVFP4 ≈ W4A16 decode parity — 4-bit weights buy memory, not decode bandwidth |
 | nvfp4-tp2-dflash-k3-p3d-tlh | **NEW OVERALL CHAMPION** — beats FP8 champion in every cell (8k c1 131.8, 64k c2 30.7); DFlash acceptance recovers vs NVFP4 target (1.95–2.26 vs 1.6–1.9 on W4A16) |
+| nvfp4-tp2-mtp | **OVERALL CHAMPION** — 150.3 tok/s/req 8k c1, 114.8 64k c1; MTP acceptance 3.15 ≫ DFlash 2.26; loses only 64k c4 to DFlash (8.3 vs 10.5) |

@@ -542,3 +542,39 @@ to 1.6–1.9 (0.47/0.16/0.03) against the W4A16 QAT target. RedHatAI's
 dynamic-local FP4 activation scaling keeps hidden states much closer to the
 bf16 teacher the drafter was trained on. k=3 remains the right width
 (position 3 accepts only 5%).
+
+### nvfp4-tp2-mtp — story (QUICK) — Google MTP drafter k=4, util 0.85, CUTLASS — **overall champion**
+
+TP=2 + `google/gemma-4-31B-it-assistant` MTP drafter (`method:"mtp"`, 4 spec
+tokens, pr45450 + tlh active), on the CUTLASS W4A4 path.
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs DFlash-k3 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 686.4 | 6.7 | 9.2 | 150.3 | 10922 | 106.3 | 3114 | +14% |
+| 1 | 64k | 4 | 11257.4 | 8.7 | 13.7 | 114.8 | 5657 | 18.8 | 4665 | +19% |
+| 2 | 7.5k | 4 | 1040.0 | 8.2 | 11.9 | 121.3 | 7209 | 161.6 | 4732 | +25% |
+| 2 | 64k | 4 | 16674.8 | 32.2 | 55.6 | 31.0 | 3819 | 20.5 | 5097 | +1% |
+| 4 | 7.5k | 8 | 1033.3 | 12.1 | 24.9 | 82.3 | 7255 | 195.1 | 5714 | +36% |
+| 4 | 64k | 8 | 11475.5 | 120.8 | 187.7 | 8.3 | 5550 | 20.9 | 5209 | −21% |
+
+Mean acceptance length **3.15** (vs DFlash-k3 1.95–2.26; per-cell reads up
+to ~5.0 at 7.5k) — Google's own drafter matches its checkpoint family far
+better than the independently-trained z-lab DFlash. MTP wins 5/6 cells; only
+64k c=4 stays with DFlash (8.3 vs 10.5 — MTP's wider verify hurts at
+concurrency). Single-stream this is the fastest config ever measured in this
+project: **150.3 tok/s/req at 7.5k c1 (+46% over the FP8 champion's 103.3),
+114.8 at 64k c1 (+47% over 78.3)**.
+
+### NVFP4 verdict (vs W4A16, vs FP8 champion)
+
+- **NVFP4 + MTP is the new overall speed champion** on 2× sm_120. Recommended
+  config: `configs/nvfp4-tp2-mtp.sh` (CUTLASS W4A4, MTP k=4, pr45450+tlh).
+- Kernel split on sm_120: CUTLASS W4A4 wins prefill (~−30–40% TTFT) and
+  64k c≥2; Marlin wins low-concurrency decode. Under spec decode (wider
+  verify GEMMs + acceptance) CUTLASS dominates outright.
+- Spec-decode drafter ranking on NVFP4: MTP (accept 3.15) > DFlash k=3
+  (1.95–2.26) ≫ DFlash vs W4A16 QAT target (1.6–1.9). Drafter-teacher match
+  matters more than drafter architecture.
+- W4A16 is strictly dominated: NVFP4-MTP beats it everywhere (8k c1 150.3 vs
+  101.6), and NVFP4's only remaining cost is… none — at 23 GB it is also
+  smaller than FP8 (~32 GB). FP8 keeps nothing; NVFP4 takes the crown.
