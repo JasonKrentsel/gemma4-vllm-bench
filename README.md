@@ -119,4 +119,27 @@ compute-bound enough that halving per-GPU work (TP=2) wins outright.
 (raw result files discarded under the previous gate policy; re-run queued to
 regenerate them for charts — table above is from the measured run)
 
+### fp8-tp2-dflash (BROKEN — 0.0% acceptance)
+
+Drafter: `RedHatAI/gemma-4-31B-it-speculator.dflash` (DFlashDraftModel,
+block_size 8, num_speculative_tokens=8). The drafter **accepted 0.0% of
+drafted tokens at every position in every window** (thousands of drafts) —
+speculation is pure overhead here, so all numbers below are strictly worse
+than baseline by the drafter's cost. Root cause under investigation (likely
+checkpoint/implementation mismatch: vLLM 0.26 maps DFlashDraftModel to its
+Qwen3 implementation). Cells marked X were still running at commit time.
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs baseline decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 8k | 4 | 1131.7 | 24.1 | 31.4 | 41.6 | 7069 | 35.4 | 1105 | −23% |
+| 1 | 64k | 4 | 16088.6 | 86.0 | 86.0 | 11.6 | 3978 | 7.1 | 1784 | −73% |
+| 2 | 8k | 4 | 1148.5 | 29.8 | 35.4 | 33.6 | 6966 | 58.5 | 1830 | −30% |
+| 2 | 64k | 4 | 17323.7 | 117.3 | 198.4 | 8.5 | 3694 | 9.5 | 2376 | −54% |
+| 4 | 8k | 8 | 1139.2 | 36.6 | 46.0 | 27.3 | 7022 | 80.0 | 2500 | −37% |
+| 4 | 64k | X | X | X | X | X | X | X | X | X |
+| 8 | 8k | 8 | 6427.6 | 39.7 | 50.0 | 25.2 | 1245 | 115.5 | 3609 | −16% |
+| 8 | 64k | X | X | X | X | X | X | X | X | X |
+| 16 | 8k | 8 | 6392.0 | 38.2 | 55.0 | 26.2 | 1252 | 115.9 | 3623 | +55% |
+| sharegpt | 16 | X | X | X | X | X | X | X | X | X |
+
 (further configs pending — tables + charts added as sweeps complete)
