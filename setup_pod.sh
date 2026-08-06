@@ -7,16 +7,18 @@
 #
 # What it does:
 #   1. Locks GPU clocks to max (idle clocks gave 6.5x deltas on RTX PRO cards).
-#   2. Creates /workspace/.venv and pip-installs vllm==0.26.0 + huggingface_hub[cli].
+#      NOTE: on Runpod containers -lgc is typically permission-denied; the
+#      script warns and continues — SM clocks boost under load regardless.
+#   2. Creates $REPO_DIR/.venv (bench.sh hardcodes $ROOT/.venv) and
+#      pip-installs vllm==0.26.0 + huggingface_hub[cli].
 #   3. Applies patches/ from the repo into the venv's vllm site-packages.
 #   4. Downloads the model + DFlash drafter (HF_HOME=/workspace/.cache/huggingface).
 #   5. Prints a verification checklist.
 #
-# Repo delivery: the repo is cloned from
-#   https://github.com/JasonKrentsel/gemma4-vllm-bench.git
-# (git remote 'origin' at time of writing). If the pod does not already have
-# the repo at $REPO_DIR this script clones it. If the remote ever disappears,
-# push the repo first and update REPO_URL below.
+# Repo delivery: the repo is PRIVATE — clone it on the pod with a token BEFORE
+# running this script (or the clone step here will fail):
+#   git clone https://x-access-token:$GH_TOKEN@github.com/JasonKrentsel/gemma4-vllm-bench.git /workspace/gemma4-vllm-bench
+# (embedding the token in the remote also enables run_queue.sh auto-push)
 
 set -euo pipefail
 
