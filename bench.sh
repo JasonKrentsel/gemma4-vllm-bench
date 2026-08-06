@@ -45,15 +45,15 @@ wait_gpus_free() {
     sleep 2
   done
   echo "WARNING: GPUs still occupied (${used} MiB), force-killing" | tee -a "$BENCH_LOG"
-  pkill -9 -f "vllm" 2>/dev/null
-  pkill -9 -f "sglang" 2>/dev/null
+  pkill -9 -f "vllm serve|VLLM::" 2>/dev/null
+  pkill -9 -f "sglang\.launch_server|sglang::" 2>/dev/null
   sleep 5
 }
 
 kill_server() {
   [ -n "${SERVER_PID:-}" ] && kill "$SERVER_PID" 2>/dev/null
   pkill -f "vllm serve" 2>/dev/null
-  pkill -f "sglang" 2>/dev/null
+  pkill -f "sglang\.launch_server|sglang::" 2>/dev/null
   wait_gpus_free
 }
 
