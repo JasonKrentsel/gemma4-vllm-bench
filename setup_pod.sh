@@ -80,14 +80,14 @@ echo "site-packages: $SITE_PKGS"
 apply_patch() {
   local p="$1"
   local name; name=$(basename "$p")
-  if git -C "$SITE_PKGS" apply -R --check "$p" 2>/dev/null; then
+  # NOTE: do NOT use `git apply` here — SITE_PKGS lives inside the repo clone
+  # (.venv/...), so git discovers the surrounding repo and its --check results
+  # are unreliable (false "already applied"). Use patch(1) with -d instead.
+  if patch -d "$SITE_PKGS" -p1 -R --dry-run < "$p" >/dev/null 2>&1; then
     echo "  $name: already applied, skipping"
-  elif git -C "$SITE_PKGS" apply --check "$p" 2>/dev/null; then
-    git -C "$SITE_PKGS" apply "$p" || { echo "FATAL: git apply failed for $name"; exit 1; }
-    echo "  $name: applied"
   elif patch -d "$SITE_PKGS" -p1 --dry-run < "$p" >/dev/null 2>&1; then
     patch -d "$SITE_PKGS" -p1 < "$p" || { echo "FATAL: patch failed for $name"; exit 1; }
-    echo "  $name: applied (via patch -p1)"
+    echo "  $name: applied"
   else
     echo "FATAL: $name does not apply cleanly to installed vllm 0.26.0 — aborting"
     exit 1
@@ -108,10 +108,11 @@ done
 
 # ---------------------------------------------------------------- models
 log "Downloading models (HF_HOME=$HF_HOME)"
-# NOTE: google/gemma-4-31B-it-qat-w4a16-ct may be gated — export HF_TOKEN
-# first if the download 401/403s.
-huggingface-cli download "$MODEL"
-huggingface-cli download "$DRAFTER"
+# NOTE: huggingface_hub>=1.0 removed `huggingface-cli` — use `hf download`.
+# google/gemma-4-31B-it-qat-w4a16-ct is NOT gated (verified 2026-08-06), but
+# export HF_TOKEN first if a download ever 401/403s.
+hf download "$MODEL"
+hf download "$DRAFTER"
 
 # ---------------------------------------------------------------- checklist
 cat <<EOF
