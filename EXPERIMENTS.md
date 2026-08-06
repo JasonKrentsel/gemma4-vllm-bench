@@ -21,3 +21,24 @@ workload follows the gate metrics (8k c=1 decode, 8k c16 agg out).
 | 2026-08-06 | fp8-tp2-dflash-zlab-k8 (story, QUICK) | 77.0 | 133.1 (c4) | ~2.2–2.3 | committed (new best 8k) | k16→8: +42% 7.5k c1 (+35% for k16), 8k c4 flips −6%→+8%; 64k c1 still −28% — penalty is drafting at long ctx, not draft-token count |
 | 2026-08-06 | fp8-tp2-v1runner (story, QUICK) | 55.4 | 117.5 (c4) | - | committed (dead end) | VLLM_USE_V2_MODEL_RUNNER=0: KV size 473k vs 481k tokens, +2% everywhere (noise); vllm#49878 does not reproduce here — 64k cost is real attention, not KV sizing |
 | 2026-08-06 | fp8-tp2-dflash-zlab-canon | - | - | - | failed to boot | k=15 + draft attention_backend: flash_attn rejected on sm_120 (mm_prefix needs FA4); FLASHINFER also rejected (mm_prefix). Draft stays on TRITON_ATTN; k8 remains best dflash |
+
+## Optimization queue (goal-mode worklist, primary target: 64k c=2 decode)
+
+Ranked by expected value from the sm_120 research swarm. Each item: config ->
+QUICK matrix (c=1,2,4 x 7.5k,64k) -> analyze -> reflect/research -> push.
+
+1. [RUNNING] E4 k8-p3d: PR#45450 patch + PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+   (fix 64k OOM; patched 8k c1 was 102.0 vs 77.0 unpatched)
+2. NUM_PAR_SOFTMAX_SEGMENTS 16 -> 32 source patch (c=1/c=2 64k underfills the GPU:
+   3D grid = batch x 8 kv-heads x 16 = 128-256 programs vs 188 SMs)
+3. Dynamic SD schedule: num_speculative_tokens_per_batch_size [[1,2,8],[3,4,7],[5,64,0]]
+   (protect c>=4; DFlash is the officially supported DSD method)
+4. Spec max_model_len 32768 (skip speculation >32k if still negative after patch)
+5. --block-size 64 (fewer block-table gathers per tile)
+6. VLLM_KV_CACHE_LAYOUT=NHD vs HND A/B
+7. NCCL latency: unset NCCL_ALGO/PROTO or NCCL_PROTO=LL,LL128 (per-token all-reduce
+   is latency-bound; Simple is the bandwidth protocol)
+8. --max-num-batched-tokens 8192 (decode-priority scheduling at 64k)
+9. --compilation-config pass_config fuse_allreduce_rms=true (fewer PCIe syncs)
+10. MTP num_speculative_tokens=1 retest at 64k (cheapest draft)
+11. PR#47520 (VLLM_TRITON_ATTN_LONGCTX_3D_MULT) — only if c>8 matters again
