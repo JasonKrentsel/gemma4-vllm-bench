@@ -325,4 +325,37 @@ on this hardware, and MTP only partly recovers it (37.7 vs vLLM MTP's 99.0
 random / 54.2 vLLM baseline story at 8k c1). At 64k, MTP actively hurts
 (−58% at c=1).
 
-(further configs pending — tables + charts added as sweeps complete)
+## Final recommendation (2026-08-06)
+
+All numbers: story workload, decode tok/s/req, QUICK matrix. "Stack" =
+vLLM 0.26.0 + `patches/pr45450-v0260.diff` (spec-verify 3D split-KV) +
+`patches/triton-par-softmax-segments-env.diff` + `patches/triton-tuned-large-head-env.diff`.
+
+| use case | config | launch | key numbers |
+|---|---|---|---|
+| **64k, c=1–2 (latency)** | `fp8-tp2-dflash-zlab-k8-p3d-tlh-mbt8k` | `QUICK=quick ./bench.sh fp8-tp2-dflash-zlab-k8-p3d-tlh-mbt8k` or run the config script directly | 64k c2 **25.1** (+35% vs 18.6 baseline), 64k c1 78.3 (+84%), TTFT 19.8 s |
+| 64k single stream, lowest TPOT | `fp8-tp2-dflash-zlab-k8-p3d` | `./configs/fp8-tp2-dflash-zlab-k8-p3d.sh` | 64k c1 **85.4** (+100%), TTFT 15.8 s |
+| 64k, TTFT-sensitive | `fp8-tp2-dflash-zlab-k8-p3d-tlh` | `./configs/fp8-tp2-dflash-zlab-k8-p3d-tlh.sh` | TTFT **12.9 s** (−19%), 64k c1 74.7, c2 15.1 |
+| **8k interactive (c=1)** | `fp8-tp2-dflash-zlab-k8-p3d-tlh-mbt8k` | same as champion | 8k c1 **103.3** (+91% vs 54.2) |
+| high concurrency (c≥4), any context | `fp8-tp2-mtp-k1-p3d-tlh-mbt8k` | `./configs/fp8-tp2-mtp-k1-p3d-tlh-mbt8k.sh` | 64k c4 **7.9**, 8k c4 **58.0** (best c4 cells) |
+| no patches allowed (stock vLLM) | `fp8-tp2-dflash-zlab-k8` | `./configs/fp8-tp2-dflash-zlab-k8.sh` | 8k c1 77.0 (+42%), 64k c1 30.5 (−28% — spec hurts stock at 64k) |
+
+Deployment notes:
+
+- Patched builds need `--gpu-memory-utilization 0.85` (0.90/0.94 OOM in
+  compiled-graph runtime allocations with the 3D-verify buffers).
+- Champion stack = DFlash k=8 + PR#45450 + tuned prefill kernel
+  (`VLLM_TRITON_TUNED_LARGE_HEAD=1`) + `--max-num-batched-tokens 8192`.
+  Every piece is load-bearing: no-spec+mbt8k alone is WORSE than baseline
+  (16.2 at 64k c2); the stack's 25.1 is the combination, not any single lever.
+- MTP (google assistant) wins only at c≥4; DFlash k=8 wins c=1–2. EAGLE-3 and
+  the RedHatAI DFlash drafter do not work on this stack (0% acceptance /
+  boot failures); SGLang 0.5.16 is ~40% slower engine-wide on sm_120.
+- If you must serve >32k without patches: drop spec decode (baseline
+  `fp8-tp2`), or gate speculation with `"max_model_len": 32768` in the
+  speculative config (unverified knob in 0.26 — watch spec-decode metrics).
+- `VLLM_KV_CACHE_LAYOUT` and `--block-size 64` were the last untested knobs;
+  expected effect small single-digit %. See EXPERIMENTS.md for the full log.
+
+Charts: `charts/` (decode/TPOT/TTFT/aggregate per input size, `story*` =
+real-prose workload). Raw data: `results/`, machine-readable `results/summary.csv`.
