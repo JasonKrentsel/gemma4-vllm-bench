@@ -101,6 +101,11 @@ def main():
     if not rs:
         print("no results found")
         return
+    # sort: config, then concurrency (numeric, sharegpt last), then input size
+    size_order = {"s8k": 0, "s32k": 1, "s64k": 2, "short": 3, "sharegpt": 4}
+    rs.sort(key=lambda r: (r["config"],
+                           int(r["run"]) if str(r["run"]).isdigit() else 999,
+                           size_order.get(r["workload"], 9)))
     cols = ["config", "workload", "run", "completed", "mean_input_len", "ttft_p50_ms",
             "tpot_p50_ms", "tpot_p99_ms", "per_req_prefill_tps", "per_req_decode_tps",
             "agg_output_tps", "agg_prefill_tps", "accept_len"]
