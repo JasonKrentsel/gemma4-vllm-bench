@@ -46,3 +46,4 @@ QUICK matrix (c=1,2,4 x 7.5k,64k) -> analyze -> reflect/research -> push.
 | 2026-08-06 | E4 k8-p3d expandable_segments (0.90) | - | - | - | failed (worse) | OOM during bench warmup — expandable_segments conflicts with CUDA-graph pools; reverted |
 | 2026-08-06 | E5 k8-p3d util 0.85 | - | - | - | RUNNING | ~5 GiB headroom for the patched runtime allocs |
 | 2026-08-06 | E5 k8-p3d (patched, util 0.85) | 85.4 (64k c1) / 102.2 (8k c1) | 145.2 (8k c4) | 2.2 | committed — BREAKTHROUGH at 64k c1 | +100% vs baseline / +180% vs unpatched k8 at 64k c1; 8k c1 102.2 (+33% vs k8u); but 64k c2 13.6 (−27% vs baseline 18.6, PRIMARY target unmet), 64k c4 7.5 (+11%); no OOM at 0.85 |
+| 2026-08-06 | E6 fp8-tp2-p3d (patched, no spec) | 54.3 (8k) / 42.7 (64k) | 116.1 | - | committed (reference) | patched no-spec == pre-patch baseline ±1% at all 6 cells: patch only affects spec-verify path; baseline refs valid for patched comparisons |
