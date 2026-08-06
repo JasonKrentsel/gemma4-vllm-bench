@@ -247,6 +247,26 @@ baseline — the primary target is still unmet. Acceptance ~2.2 at 8k, lower
 at 64k. Patched builds need util ≤0.85 (0.90/0.94 OOM in compiled-graph
 runtime allocs).
 
+### The 64k c=2 attack series — decode tok/s/req summary (story, QUICK cells)
+
+Root-caused c≥2 at 64k as 64k prefill chunks stalling decode (16384-token
+chunks ≈ 4 s each on Triton), compounded by draft overhead at τ≈2.1. Two
+levers, each +11% at c=2, then stacked:
+
+| config | 7.5k c1 | 7.5k c2 | 7.5k c4 | 64k c1 | 64k c2 | 64k c4 | 64k TTFT p50 |
+|---|---|---|---|---|---|---|---|
+| fp8-tp2 baseline (unpatched) | 54.2 | 48.5 | 43.4 | 42.6 | **18.6** | 6.8 | 15.7 s |
+| fp8-tp2-p3d (patched, no spec — E6) | 54.3 | 48.6 | 43.8 | 42.7 | 18.6 | 6.8 | 15.7 s |
+| k8-p3d (E5) | 102.2 | 72.0 | 50.0 | 85.4 | 13.6 | 7.5 | 15.8 s |
+| k8-p3d-mbt8k (E7, chunk 8192) | 102.2 | 70.9 | 44.3 | 83.7 | 15.1 | 7.3 | 18.0 s |
+| k8-p3d-tlh (E8b, tuned prefill kernel) | 100.1 | 73.8 | 51.8 | 74.7 | 15.1 | 8.3 | **12.9 s** |
+| k8-p3d-tlh-mbt8k (E9, stacked) | | | | | | | |
+| fp8-tp2-p3d-mbt8k (no-spec bar) | | | | | | | |
+
+tlh = `VLLM_TRITON_TUNED_LARGE_HEAD=1` (`patches/triton-tuned-large-head-env.diff`:
+the sm_100 tuned Triton launch config adapted to fit sm_120's 101 KB smem —
+BLOCK_M=32, warps=8, stages=1, TILE=32). mbt8k = `--max-num-batched-tokens 8192`.
+
 ### fp8-tp2-v1runner — story (QUICK matrix) — DEAD END
 
 `VLLM_USE_V2_MODEL_RUNNER=0`, testing the vllm#49878 hypothesis that 0.26's
