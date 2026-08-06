@@ -1,18 +1,27 @@
 #!/usr/bin/env bash
 # Usage: ./bench.sh <config-name>
-# Flow: launch server -> health wait -> warmup -> concurrency sweep (1,2,4,8,16)
-#       -> sharegpt run -> metrics scrape -> shutdown.
+# Sources configs/<name>.sh (env + VLLM_SERVE_CMD), launches the server with
+# bench-only flags appended, then runs the long-prompt sweep matrix:
+#
+#   input  8000 tokens: concurrency 1 2 4 8 16
+#   input 32000 tokens: concurrency 1 2 4 8
+#   input 64000 tokens: concurrency 1 2 4 8   (64k x 16 does not fit KV)
+#
+# num_prompts = max(2 x concurrency, 4), output 256 tokens, --ignore-eos.
+# Finishes with one ShareGPT run (real-text spec-decode acceptance check),
+# scrapes /metrics, and shuts the server down.
 set -uo pipefail
 
 CONFIG=${1:?usage: bench.sh <config-name>}
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
-source "configs/${CONFIG}.sh"
 
 PORT=8000
 export PATH="$ROOT/.venv/bin:$PATH"  # workers subprocess out and need venv tools (ninja) on PATH
-VLLM="$ROOT/.venv/bin/vllm"
 export HF_HOME=/workspace/.cache/huggingface
+source "configs/${CONFIG}.sh"        # sets MODEL + VLLM_SERVE_CMD + config env
+
+VLLM="$ROOT/.venv/bin/vllm"
 SERVER_LOG="logs/${CONFIG}.server.log"
 BENCH_LOG="logs/${CONFIG}.bench.log"
 mkdir -p logs results
@@ -35,29 +44,24 @@ kill_server() {
   wait_gpus_free
 }
 
+run_bench() {  # run_bench <tag> <extra bench args...>
+  local tag=$1; shift
+  echo "=== bench $tag ===" | tee -a "$BENCH_LOG"
+  "$VLLM" bench serve --backend openai --base-url "http://127.0.0.1:${PORT}" \
+    --model bench --tokenizer "$MODEL" \
+    --request-rate inf --ignore-eos --seed 0 \
+    --percentile-metrics ttft,tpot,itl,e2el --metric-percentiles 50,90,99 \
+    --save-result --save-detailed \
+    --result-filename "results/${CONFIG}_${tag}.json" \
+    "$@" >> "$BENCH_LOG" 2>&1 || echo "ERROR: bench failed: $tag" | tee -a "$BENCH_LOG"
+}
+
 kill_server
 
-ARGS=(
-  "$MODEL"
-  --tensor-parallel-size "$TP"
-  --max-model-len 32768
-  --gpu-memory-utilization 0.90
-  --max-num-seqs 64
-  --max-num-batched-tokens 16384
-  --attention-backend TRITON_ATTN
-  --kv-cache-dtype auto
-  --no-enable-prefix-caching
-  --served-model-name bench
-  --port "$PORT"
-)
-[ "$TP" -gt 1 ] && ARGS+=(--disable-custom-all-reduce)
-[ -n "${SPEC_CONFIG:-}" ] && ARGS+=(--speculative-config "$SPEC_CONFIG")
+echo "=== $(date -Is) launching config=$CONFIG" | tee -a "$BENCH_LOG"
+echo "    ${VLLM_SERVE_CMD[*]} --served-model-name bench --port $PORT" | tee -a "$BENCH_LOG"
 
-echo "=== $(date -Is) launching config=$CONFIG tp=$TP env='${EXTRA_ENV:-}'" | tee -a "$BENCH_LOG"
-echo "    vllm serve ${ARGS[*]}" | tee -a "$BENCH_LOG"
-
-# shellcheck disable=SC2086
-env ${EXTRA_ENV:-} "$VLLM" serve "${ARGS[@]}" > "$SERVER_LOG" 2>&1 &
+"${VLLM_SERVE_CMD[@]}" --served-model-name bench --port "$PORT" > "$SERVER_LOG" 2>&1 &
 SERVER_PID=$!
 
 healthy=0
@@ -78,37 +82,28 @@ fi
 echo "=== server healthy after ~$((i * 5))s" | tee -a "$BENCH_LOG"
 
 # warmup
-echo "=== warmup ===" >> "$BENCH_LOG"
-"$VLLM" bench serve --backend openai --base-url "http://127.0.0.1:${PORT}" \
-  --model bench --tokenizer "$MODEL" --dataset-name random --random-input-len 128 --random-output-len 32 \
-  --num-prompts 16 --request-rate inf --max-concurrency 8 --ignore-eos --seed 0 \
-  >> "$BENCH_LOG" 2>&1
+run_bench warmup --dataset-name random --random-input-len 1024 --random-output-len 32 \
+  --num-prompts 8 --max-concurrency 4
+rm -f "results/${CONFIG}_warmup.json"
 
-# concurrency sweep
-for C in 1 2 4 8 16; do
-  echo "=== sweep c=$C ===" | tee -a "$BENCH_LOG"
-  "$VLLM" bench serve --backend openai --base-url "http://127.0.0.1:${PORT}" \
-    --model bench --tokenizer "$MODEL" --dataset-name random \
-    --random-input-len 1024 --random-output-len 256 \
-    --num-prompts $((C * 8)) --request-rate inf --max-concurrency "$C" \
-    --ignore-eos --seed 0 \
-    --percentile-metrics ttft,tpot,itl,e2el --metric-percentiles 50,90,99 \
-    --save-result --save-detailed \
-    --result-filename "results/${CONFIG}_c${C}.json" \
-    >> "$BENCH_LOG" 2>&1 || echo "ERROR: bench failed at c=$C" | tee -a "$BENCH_LOG"
+# long-prompt sweep matrix
+for SIZE in 8000 32000 64000; do
+  case $SIZE in
+    8000)  CONCS="1 2 4 8 16" ;;
+    *)     CONCS="1 2 4 8" ;;
+  esac
+  for C in $CONCS; do
+    NP=$(( C * 2 > 4 ? C * 2 : 4 ))
+    run_bench "s$((SIZE / 1000))k_c${C}" --dataset-name random \
+      --random-input-len "$SIZE" --random-output-len 256 \
+      --num-prompts "$NP" --max-concurrency "$C"
+  done
 done
 
-# sharegpt run: realistic text, speed + spec-decode acceptance only (not a quality test)
-echo "=== sharegpt ===" | tee -a "$BENCH_LOG"
-"$VLLM" bench serve --backend openai --base-url "http://127.0.0.1:${PORT}" \
-  --model bench --tokenizer "$MODEL" --dataset-name sharegpt \
+# sharegpt: realistic text, speed + spec-decode acceptance only (not a quality test)
+run_bench sharegpt --dataset-name sharegpt \
   --dataset-path data/ShareGPT_V3_unfiltered_cleaned_split.json \
-  --num-prompts 128 --request-rate inf --max-concurrency 16 \
-  --ignore-eos --seed 0 \
-  --percentile-metrics ttft,tpot,itl,e2el --metric-percentiles 50,90,99 \
-  --save-result --save-detailed \
-  --result-filename "results/${CONFIG}_sharegpt.json" \
-  >> "$BENCH_LOG" 2>&1 || echo "ERROR: sharegpt bench failed" | tee -a "$BENCH_LOG"
+  --num-prompts 128 --max-concurrency 16
 
 # spec-decode metrics scrape
 curl -s "http://127.0.0.1:${PORT}/metrics" > "results/${CONFIG}_metrics.prom" || true
