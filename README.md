@@ -39,3 +39,19 @@ committed config. Otherwise the change is reverted. All attempts are logged in
 | 8 | 64 | 921.0 | 19.9 | 50.2 | 1112 | 341.4 |
 | 16 | 128 | 1806.2 | 23.3 | 42.8 | 567 | 527.5 |
 | sharegpt (c=16) | 128 | 87.8 | 21.3 | 47.1 | 2786 | 557.8 |
+
+### fp8-tp2-mtp (committed — current best)
+
+MTP speculative decoding (`google/gemma-4-31B-it-assistant`, num_speculative_tokens=2).
+Mean acceptance length 1.94–2.55 across windows (max possible 3.0 with k=2).
+
+| concurrency | n | TTFT p50 ms | TPOT p50 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s |
+|---|---|---|---|---|---|---|
+| 1 | 8 | 142.8 | 10.1 | 99.1 | 7171 | 84.0 |
+| 2 | 16 | 181.2 | 10.1 | 99.5 | 5651 | 164.0 |
+| 4 | 32 | 181.9 | 11.1 | 90.3 | 5629 | 282.8 |
+| 8 | 64 | 186.2 | 12.4 | 80.7 | 5500 | 522.6 |
+| 16 | 128 | 195.4 | 16.9 | 59.2 | 5240 | 744.4 |
+| sharegpt (c=16) | 128 | 106.8 | 10.6 | 94.6 | 2290 | 1049.0 |
+
+vs baseline: +68% single-request decode, +41% aggregate output at c=16.
