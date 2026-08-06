@@ -4,7 +4,7 @@
 #   1. num_speculative_tokens 16 -> 15 (block_size 16 minus 1, per model card
 #      and DFlash paper convention)
 #   2. draft attention_backend "flash_attn" — the drafter has uniform
-#      head_dim 128, so it can leave TRITON_ATTN (our head_dim-512 problem is
+#      head_dim 128, so it can leave TRITON_ATTN (flash_attn rejected on sm_120: mm_prefix needs FA4 -> trying FLASHINFER) (our head_dim-512 problem is
 #      target-only). This is the z-lab model card's prescribed config and
 #      should cut drafting overhead, especially at long context.
 # Reference points (story, QUICK cells): k16 73.0 / k8 77.0 tok/s at 7.5k c1;
@@ -29,7 +29,7 @@ VLLM_SERVE_CMD=(
   --kv-cache-dtype auto
   --no-enable-prefix-caching
   --disable-custom-all-reduce
-  --speculative-config '{"method":"dflash","model":"z-lab/gemma-4-31B-it-DFlash","num_speculative_tokens":15,"attention_backend":"flash_attn"}'
+  --speculative-config '{"method":"dflash","model":"z-lab/gemma-4-31B-it-DFlash","num_speculative_tokens":15,"attention_backend":"FLASHINFER"}'
 )
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
