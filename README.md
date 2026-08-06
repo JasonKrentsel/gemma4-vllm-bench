@@ -222,6 +222,21 @@ still ~2.2–2.3 mean and concentrated in positions 1–2 — so the 64k penalty
 is NOT draft-token count; something about drafting at long context itself
 (draft KV / drafter attention over 64k) is the cost. Best 8k config so far.
 
+### fp8-tp2-v1runner — story (QUICK matrix) — DEAD END
+
+`VLLM_USE_V2_MODEL_RUNNER=0`, testing the vllm#49878 hypothesis that 0.26's
+V2 model runner inflates Gemma-4 KV. Startup KV size: 473,138 tokens vs
+481,504 on V2 (−1.7%) — no inflation on our setup. Bench confirms: +2%
+everywhere (noise). The 64k collapse is real attention cost, not the KV
+sizing bug.
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs story baseline decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 1023.8 | 18.0 | 18.1 | 55.4 | 7323 | 45.5 | 1332 | +2% |
+| 1 | 64k | 4 | 15694.5 | 23.1 | 23.1 | 43.4 | 4058 | 11.9 | 2951 | +2% |
+| 4 | 7.5k | 8 | 2927.0 | 22.5 | 30.1 | 44.4 | 2561 | 117.5 | 3440 | +2% |
+| 4 | 64k | 8 | 31664.7 | 146.0 | 207.4 | 6.8 | 2011 | 14.8 | 3693 | +1% |
+
 ## Results — SGLang engine (story workload, PARTIAL — queue running)
 
 SGLang 0.5.16, same FP8 weights / TP=2 / Triton attention / 128k context,
