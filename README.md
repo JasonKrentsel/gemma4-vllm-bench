@@ -205,6 +205,23 @@ Story-workload acceptance: mean length ~2.1–2.4 (position-1 ~60–75%, near-ze
 past position 8 of 16). On real text DFlash only pays at short context and
 low concurrency; at 64k c=1 it costs 30%.
 
+### fp8-tp2-dflash-zlab-k8 — story (QUICK matrix: c=1,4 only)
+
+k=16 → 8, since acceptance was ~zero past draft position 8.
+
+| c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs story baseline decode |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.5k | 4 | 1042.5 | 13.0 | 13.3 | 77.0 | 7191 | 58.8 | 1723 | +42% |
+| 1 | 64k | 4 | 15804.6 | 32.8 | 37.3 | 30.5 | 4030 | 10.5 | 2613 | −28% |
+| 4 | 7.5k | 8 | 1053.3 | 21.3 | 32.9 | 47.0 | 7118 | 133.1 | 3899 | +8% |
+| 4 | 64k | 8 | 35511.8 | 150.8 | 216.3 | 6.6 | 1793 | 14.3 | 3563 | −2% |
+
+Verdict vs k=16: strictly better at 7.5k (+42% vs +35% at c=1; 8k c=4 flips
+−6% → +8%), but the 64k c=1 penalty barely moves (−30% → −28%). Acceptance
+still ~2.2–2.3 mean and concentrated in positions 1–2 — so the 64k penalty
+is NOT draft-token count; something about drafting at long context itself
+(draft KV / drafter attention over 64k) is the cost. Best 8k config so far.
+
 ## Results — SGLang engine (story workload, PARTIAL — queue running)
 
 SGLang 0.5.16, same FP8 weights / TP=2 / Triton attention / 128k context,
