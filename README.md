@@ -128,6 +128,9 @@ speculation is pure overhead here, so all numbers below are strictly worse
 than baseline by the drafter's cost. Root cause under investigation (likely
 checkpoint/implementation mismatch: vLLM 0.26 maps DFlashDraftModel to its
 Qwen3 implementation). Cells marked X were still running at commit time.
+Caveat: from this config onward n is capped at 8 (vs 16–32 in earlier tables),
+so high-concurrency cells underload the queue — e.g. the 8k c=16 "+55%" is
+n=8-at-c=16 vs baseline n=32 and is not apples-to-apples.
 
 | c | input | n | TTFT p50 ms | TPOT p50 ms | TPOT p99 ms | decode tok/s/req | prefill tok/s/req | agg out tok/s | agg prefill tok/s | vs baseline decode |
 |---|---|---|---|---|---|---|---|---|---|---|
