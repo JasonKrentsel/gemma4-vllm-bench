@@ -64,7 +64,7 @@ fi
 source "$VENV/bin/activate"
 pip install --upgrade pip
 if ! python -c "import vllm; assert vllm.__version__ == '0.26.0'" 2>/dev/null; then
-  pip install vllm==0.26.0 'huggingface_hub[cli]'
+  pip install vllm==0.26.0 'vllm[bench]' 'huggingface_hub[cli]'
 else
   echo "vllm 0.26.0 already installed"
   python -c "import huggingface_hub" 2>/dev/null || pip install 'huggingface_hub[cli]'
