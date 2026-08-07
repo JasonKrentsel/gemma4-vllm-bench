@@ -1,10 +1,62 @@
-# Gemma 4 31B FP8 on 2× RTX PRO 6000 Blackwell — vLLM speed benchmark
+# Gemma 4 31B on 2× RTX PRO 6000 Blackwell — vLLM speed benchmark (FP8 / W4A16 / NVFP4)
 
-Speed-only benchmark of `RedHatAI/gemma-4-31B-it-FP8-block` (per-block FP8, ~32 GB)
-under vLLM 0.26.0 on 2× NVIDIA RTX PRO 6000 Blackwell Server Edition (sm_120, 96 GB each,
-PCIe Gen5, no NVLink), driver 580.159.04, CUDA 13.0.
+Speed-only benchmark of serving Gemma 4 31B fast under vLLM 0.26.0 on 2× NVIDIA
+RTX PRO 6000 Blackwell Server Edition (sm_120, 96 GB each, PCIe Gen5, no
+NVLink), driver 580.159.04, CUDA 13.0. Three quantization formats were studied
+sequentially, each as its own experiment series:
+
+1. **FP8** — `RedHatAI/gemma-4-31B-it-FP8-block` (per-block FP8, ~32 GB)
+2. **W4A16 QAT** — `google/gemma-4-31B-it-qat-w4a16-ct` (~17 GB)
+3. **NVFP4 W4A4** — `RedHatAI/gemma-4-31B-it-NVFP4` (~23 GB)
+
+## Contents
+
+- [Executive summary](#executive-summary)
+- [Method](#method)
+- [Commit policy](#commit-policy)
+- [Study 1 — FP8](#study-1--fp8-redhataigemma-4-31b-it-fp8-block)
+  - [Story workload](#study-1--story-workload-real-prose--continue-the-story-task)
+  - [SGLang engine cross-check](#study-1--sglang-engine-cross-check-story-workload-partial--queue-stopped-early)
+  - [FP8 final recommendation](#study-1--final-recommendation-2026-08-06)
+- [Study 2 — W4A16 QAT](#study-2--w4a16-qat-googlegemma-4-31b-it-qat-w4a16-ct)
+- [Study 3 — NVFP4 W4A4](#study-3--nvfp4-w4a4-redhataigemma-4-31b-it-nvfp4)
+- [Cross-study verdict](#cross-study-verdict)
+
+## Executive summary
+
+**Overall champion: NVFP4 + MTP drafter** (`configs/nvfp4-tp2-mtp.sh` — TP=2,
+CUTLASS W4A4, `google/gemma-4-31B-it-assistant` MTP drafter k=4, pr45450+tlh
+patches). Fastest config ever measured in this project: **150.3 tok/s/req at
+7.5k c1, 114.8 at 64k c1** (story workload), +46%/+47% over the FP8 champion.
+
+Per-format champions (story workload, decode tok/s/req):
+
+- **FP8**: `fp8-tp2-dflash-zlab-k8-p3d-tlh-mbt8k` — 103.3 at 8k c1, 78.3 at 64k c1.
+- **W4A16**: `w4a16-tp2-dflash-k3-p3d-tlh` — 101.6 at 8k c1, 71.6 at 64k c1.
+- **NVFP4**: `nvfp4-tp2-mtp` — 150.3 at 7.5k c1, 114.8 at 64k c1.
+
+Key cross-study findings:
+
+- **TP=2 beats TP=1 at every cell** (tested on FP8 and W4A16; NVFP4 was TP2-only) — decode of 31B is
+  compute-bound enough that halving per-GPU work beats skipping the PCIe
+  all-reduce, even at ~17 GB weights.
+- **Kernel split on sm_120**: Marlin (W4A16-style dequant) wins low-concurrency
+  decode; CUTLASS W4A4 wins prefill (~−30–40% TTFT) and the high-concurrency
+  64k cells. Under spec decode (wider verify GEMMs + acceptance) CUTLASS
+  dominates outright.
+- **Drafter-teacher match matters more than drafter architecture**: MTP accept
+  length 3.15 vs DFlash 1.95–2.26 vs DFlash against the W4A16 QAT target
+  1.6–1.9. Google's own drafter matches its checkpoint family far better than
+  the independently-trained z-lab DFlash.
+- PR#41944 (k_eq_v: drop the redundant V projection on gemma-4 global layers)
+  was applied in the W4A16 and NVFP4 builds — validated, structural, not
+  separately A/B'd.
 
 ## Method
+
+The harness is shared across all three studies; each study section notes where
+it deviates (patches applied, `--gpu-memory-utilization 0.85` on patched
+builds, QUICK matrix).
 
 - Configs are standalone executable scripts: `./configs/<name>.sh` sets the
   environment and launches `vllm serve` directly; extra flags pass through
@@ -50,7 +102,12 @@ at 8k; secondary: aggregate output tok/s at 8k c=16) decide only which config
 carries the "best" label, not what gets committed. All attempts are logged in
 `EXPERIMENTS.md`.
 
-## Results
+## Study 1 — FP8 (`RedHatAI/gemma-4-31B-it-FP8-block`)
+
+Target: per-block FP8, ~32 GB weights. Stock vLLM 0.26.0 to start;
+`patches/pr45450-v0260.diff` (spec-verify 3D split-KV) and the Triton kernel
+env patches join mid-study (called out per config). Random-token matrix first,
+then the story workload, then an SGLang engine cross-check.
 
 ### fp8-tp2 — baseline (long matrix, committed)
 
@@ -167,7 +224,7 @@ the story workload for real-text numbers.
 
 *n=8 caveat. Acceptance length ~1.8–3.7 (window-dependent, k=16).
 
-## Results — story workload (real prose + "continue the story" task)
+## Study 1 — story workload (real prose + "continue the story" task)
 
 Custom dataset: repeated short story (~7.5k / ~63.7k tokens) + instruction to
 continue it (`gen_story_dataset.py`). This is the representative workload for
@@ -289,7 +346,7 @@ sizing bug.
 | 4 | 7.5k | 8 | 2927.0 | 22.5 | 30.1 | 44.4 | 2561 | 117.5 | 3440 | +2% |
 | 4 | 64k | 8 | 31664.7 | 146.0 | 207.4 | 6.8 | 2011 | 14.8 | 3693 | +1% |
 
-## Results — SGLang engine (story workload, PARTIAL — queue stopped early)
+## Study 1 — SGLang engine cross-check (story workload, PARTIAL — queue stopped early)
 
 SGLang 0.5.16, same FP8 weights / TP=2 / Triton attention / 128k context,
 radix cache disabled to match vLLM's no-prefix-caching
@@ -330,7 +387,7 @@ on this hardware, and MTP only partly recovers it (37.7 vs vLLM MTP's 99.0
 random / 54.2 vLLM baseline story at 8k c1). At 64k, MTP actively hurts
 (−58% at c=1).
 
-## Final recommendation (2026-08-06)
+## Study 1 — final recommendation (2026-08-06)
 
 All numbers: story workload, decode tok/s/req, QUICK matrix. "Stack" =
 vLLM 0.26.0 + `patches/pr45450-v0260.diff` (spec-verify 3D split-KV) +
@@ -365,7 +422,7 @@ Deployment notes:
 Charts: `charts/` (decode/TPOT/TTFT/aggregate per input size, `story*` =
 real-prose workload). Raw data: `results/`, machine-readable `results/summary.csv`.
 
-## Results — W4A16 follow-up study (`google/gemma-4-31B-it-qat-w4a16-ct`)
+## Study 2 — W4A16 QAT (`google/gemma-4-31B-it-qat-w4a16-ct`)
 
 Same hardware and harness as the FP8 study (story workload, QUICK matrix:
 7.5k & 64k × c=1/2/4, 256 output tokens), but the target is
@@ -476,7 +533,7 @@ The honest case for W4A16 is memory, not speed: ~17 GB vs ~32 GB weights
 context, at a decode cost of ~0–10% at 8k and ~10–45% at 64k depending on
 cell.
 
-## Results — NVFP4 follow-up study (`RedHatAI/gemma-4-31B-it-NVFP4`)
+## Study 3 — NVFP4 W4A4 (`RedHatAI/gemma-4-31B-it-NVFP4`)
 
 Same hardware, harness, and story QUICK matrix as the W4A16 study. Target:
 `RedHatAI/gemma-4-31B-it-NVFP4` — compressed-tensors `nvfp4-pack-quantized`
@@ -519,7 +576,7 @@ decode cells, CUTLASS W4A4 wins prefill everywhere (TTFT −38% at 7.5k c1,
 at parity with W4A16-Marlin (73.6 vs 74.1 at 7.5k c1) — 4-bit weights buy
 memory on this hardware, not decode bandwidth.
 
-### nvfp4-tp2-dflash-k3-p3d-tlh — story (QUICK) — DFlash k=3, util 0.85, CUTLASS — **new overall champion**
+### nvfp4-tp2-dflash-k3-p3d-tlh — story (QUICK) — DFlash k=3, util 0.85, CUTLASS — beats FP8 champion everywhere; second overall only to NVFP4+MTP (below)
 
 TP=2 + z-lab DFlash drafter k=3 + pr45450 + tlh, on the CUTLASS W4A4 path.
 
@@ -578,3 +635,28 @@ project: **150.3 tok/s/req at 7.5k c1 (+46% over the FP8 champion's 103.3),
 - W4A16 is strictly dominated: NVFP4-MTP beats it everywhere (8k c1 150.3 vs
   101.6), and NVFP4's only remaining cost is… none — at 23 GB it is also
   smaller than FP8 (~32 GB). FP8 keeps nothing; NVFP4 takes the crown.
+
+## Cross-study verdict
+
+Ranking (story workload, decode tok/s/req at 7.5k c1):
+
+1. **NVFP4 + MTP** (`nvfp4-tp2-mtp`) — 150.3. Overall champion.
+2. **NVFP4 + DFlash k=3** (`nvfp4-tp2-dflash-k3-p3d-tlh`) — 131.8. Beats the
+   FP8 champion in every cell, including 64k c=2 (30.7 vs 25.1).
+3. **FP8 champion** (`fp8-tp2-dflash-zlab-k8-p3d-tlh-mbt8k`) — 103.3.
+4. **W4A16 champion** (`w4a16-tp2-dflash-k3-p3d-tlh`) — 101.6. Strictly
+   dominated by NVFP4-MTP (150.3 vs 101.6 at 8k c1).
+
+Memory story: W4A16 ~17 GB, NVFP4 ~23 GB, FP8 ~32 GB weights; KV cache is
+bf16 either way, so smaller weights buy KV headroom per GPU at 128k context.
+NVFP4 is both fastest and smaller than FP8 — FP8 keeps nothing.
+
+When to pick which:
+
+- **Default: NVFP4 + MTP** (`configs/nvfp4-tp2-mtp.sh`) — fastest at every
+  single-stream and low-concurrency cell measured.
+- 64k at c=4: NVFP4 + DFlash k=3 instead (10.5 vs MTP's 8.3 — MTP's wider
+  verify hurts at concurrency).
+- NVFP4 unavailable: the FP8 champion stack, or W4A16 if weight memory is
+  the binding constraint (~17 GB, at a decode cost of ~0–10% at 8k and
+  ~10–45% at 64k depending on cell).
